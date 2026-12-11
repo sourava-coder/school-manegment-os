@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<llm-site version="1.0" xml:lang="en">
+  <metadata>
+    <siteName>School OS</siteName>
+    <tagline>Standalone School Management Applications for Admin, Faculty, and Parents</tagline>
+    <currency code="INR" symbol="₹">Indian Rupee</currency>
+    <lastUpdated>2026-12-10</lastUpdated>
+    <robotsUrl>/robots.txt</robotsUrl>
+    <sitemapUrl>/sitemap.xml</sitemapUrl>
+  </metadata>
+  <summary>
+    School OS provides three role-based standalone portals:
+    School Admin App (/admin), School Faculty App (/faculty), and School Parents App (/parent)
+    supporting attendance, INR UPI fee payments with screenshot and UTR verification, official
+    receipts, examinations, and Admin-approved profile corrections.
+  </summary>
+  <applications>
+    <application id="admin">
+      <name>School OS Admin</name>
+      <url>/admin</url>
+      <manifest>/manifest-admin.webmanifest</manifest>
+      <androidPackageId>com.schoolos.admin</androidPackageId>
+      <audience>School Administrators and Principal</audience>
+    </application>
+    <application id="faculty">
+      <name>School OS Faculty</name>
+      <url>/faculty</url>
+      <manifest>/manifest-faculty.webmanifest</manifest>
+      <androidPackageId>com.schoolos.faculty</androidPackageId>
+      <audience>Assigned Class Teachers and Subject Faculty</audience>
+    </application>
+    <application id="parent">
+      <name>School OS Parent</name>
+      <url>/parent</url>
+      <manifest>/manifest-parent.webmanifest</manifest>
+      <androidPackageId>com.schoolos.parent</androidPackageId>
+      <audience>Parents and Students</audience>
+    </application>
+  </applications>
+</llm-site>

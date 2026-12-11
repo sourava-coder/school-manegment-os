@@ -1,0 +1,32 @@
+{
+  "id": "/faculty",
+  "name": "School OS Faculty",
+  "short_name": "Faculty App",
+  "description": "Standalone School Faculty App for marking section attendance, verifying UPI fees, entering marks, and homework.",
+  "start_url": "/faculty",
+  "scope": "/faculty",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0d9488",
+  "background_color": "#eefbf8",
+  "icons": [
+    {
+      "src": "/pwa-faculty-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-faculty-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# School OS — Crawler & Search Index Rules
+User-agent: *
+Allow: /
+Allow: /admin
+Allow: /faculty
+Allow: /parent
+Disallow: /api/
+
+Sitemap: /sitemap.xml
+LLM-Manifest: /llm.xml

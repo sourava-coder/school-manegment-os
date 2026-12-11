@@ -1,0 +1,6 @@
+{
+  "name": "School OS — School Management",
+  "description": "A school management platform with administration, faculty, and parent portals for records, attendance, fees, examinations, and notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["School administration", "Faculty tools", "Parent portal"]
+}
