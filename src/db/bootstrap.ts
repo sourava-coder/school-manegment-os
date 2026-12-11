@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from './index.ts';
 import { roles, schools, users } from './schema.ts';
-import { resolveEnvAdminCredentials } from '../lib/schoolLogic.ts';
 
 let initializationPromise: Promise<void> | null = null;
 
@@ -75,13 +74,13 @@ async function initializeSystem(): Promise<void> {
     .limit(1);
   if (existingAdmin) return;
 
-  const envAdmin = resolveEnvAdminCredentials(process.env);
+  // This is only an internal identity row; admin login credentials always come from the server environment.
   await db.insert(users).values({
     schoolId,
     roleId: adminRole.id,
     email: 'setup@schoolos.local',
-    loginCode: 'ADMIN-001',
-    fullName: envAdmin.fullName || 'Administrator',
+    loginCode: null,
+    fullName: 'Administrator',
     passwordHash: null,
     isActive: true,
   });

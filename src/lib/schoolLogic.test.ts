@@ -173,6 +173,12 @@ test('env admin credential resolution rejects placeholders and accepts configure
   assert.equal(validAlias.configured, true);
   assert.equal(validAlias.identifier, 'ADMIN-001');
 
+  const idTakesPrecedence = resolveEnvAdminCredentials({
+    ADMIN_ID: 'PRIMARY-ADMIN',
+    ADMIN_EMAIL: 'legacy@example.com',
+    ADMIN_PASSWORD: 'SuperStrongPassword99!',
+  });
+  assert.equal(idTakesPrecedence.identifier, 'PRIMARY-ADMIN');
 });
 
 test('PWA manifest resolution, theme colors, and safe app launcher generation work securely', () => {

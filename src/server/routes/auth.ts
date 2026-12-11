@@ -115,7 +115,7 @@ authRouter.get('/admin-status', async (_req, res) => {
       envConfigured: envAdmin.configured,
       configurationMessage: envAdmin.configured
         ? null
-        : 'Configure ADMIN_EMAIL or ADMIN_ID and ADMIN_PASSWORD in the server environment. Admin self-setup is disabled.',
+        : 'Set ADMIN_ID (or ADMIN_EMAIL) and ADMIN_PASSWORD in .env.local, then restart the local server. On Vercel, use Project Environment Variables and redeploy. Admin setup is disabled.',
     });
   } catch (error) {
     console.error('Admin status error:', error);
@@ -125,7 +125,7 @@ authRouter.get('/admin-status', async (_req, res) => {
 
 authRouter.post('/admin-setup', (_req, res) => {
   res.status(403).json({
-    error: 'Admin self-setup is disabled. Configure ADMIN_EMAIL or ADMIN_ID and ADMIN_PASSWORD in the server environment.',
+    error: 'Admin self-setup is disabled. Set ADMIN_ID (or ADMIN_EMAIL) and ADMIN_PASSWORD in .env.local, then restart the local server.',
   });
 });
 
@@ -146,7 +146,7 @@ authRouter.post('/login', async (req, res) => {
       return;
     }
 
-    // ADMIN LOGIN: Strictly verify against .env ADMIN_EMAIL/ADMIN_ID & ADMIN_PASSWORD when configured
+    // Admin credentials are checked only against server environment values, never database passwords.
     if (portal === 'admin') {
       const envAdmin = resolveEnvAdminCredentials(process.env);
       if (!envAdmin.configured || !envAdmin.identifier || !envAdmin.password) {
@@ -160,7 +160,7 @@ authRouter.post('/login', async (req, res) => {
       const pwMatches = constantTimeStringEqual(password, envAdmin.password);
       if (!idMatches || !pwMatches) {
         res.status(401).json({
-          error: 'Invalid Admin ID or password. Use the credentials configured for this installation.',
+          error: 'Invalid Admin ID or password. Check the server environment credentials.',
         });
         return;
       }
@@ -177,7 +177,7 @@ authRouter.post('/login', async (req, res) => {
       }
 
       const targetEmail = `admin-${existingAdmin.id}@env.local`;
-      const targetCode = `ADMIN-ENV-${existingAdmin.id}`;
+      const targetCode = null;
       const targetName = envAdmin.fullName || existingAdmin.fullName;
 
       let activeAdmin = existingAdmin;
@@ -396,7 +396,7 @@ authRouter.post('/change-password', requireAuth, async (req: AuthRequest, res) =
 
     if (req.auth!.role === 'admin' && resolveEnvAdminCredentials(process.env).configured) {
       res.status(400).json({
-        error: 'Admin password is managed through the .env file (ADMIN_PASSWORD).',
+        error: 'Admin password is managed through ADMIN_PASSWORD in .env.local. Restart the local server after changing it.',
       });
       return;
     }

@@ -274,7 +274,7 @@ const ENV_PLACEHOLDER_PATTERN = /^(change_?me|your_|my_|example|placeholder)/i;
 export function resolveEnvAdminCredentials(
   env: Record<string, string | undefined>,
 ): ResolvedEnvAdmin {
-  const identifier = (env['ADMIN_EMAIL'] || env['ADMIN_ID'] || '').trim();
+  const identifier = (env['ADMIN_ID'] || env['ADMIN_EMAIL'] || '').trim();
   const password = (env['ADMIN_PASSWORD'] || '').trim();
   const fullName = (env['ADMIN_NAME'] || '').trim() || 'School Principal';
 

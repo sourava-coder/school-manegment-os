@@ -10,7 +10,7 @@ School OS is a React/Vite application with an Express API and Supabase/PostgreSQ
    ```powershell
    npm install
    ```
-2. Copy `.env.example` to `.env.local` and fill in the server-side Supabase and administrator settings. Never add a `VITE_` prefix to secret values.
+2. Copy `.env.example` to `.env.local` and fill in the server-side Supabase settings plus `ADMIN_ID` and `ADMIN_PASSWORD`. Admin credentials are read from this file, not created during installation or through an in-app setup screen. To change them later, edit `.env.local` and restart `npm run dev`. Never add a `VITE_` prefix to secret values.
 3. In Supabase, open **SQL Editor**, run the complete `supabase/schema.sql` script (including the student ID-card text migration), and wait for it to finish.
 4. Start the app:
    ```powershell
@@ -53,12 +53,12 @@ For local development, store these in the ignored `.env.local` file. Vercel does
 | `SUPABASE_URL` | Supabase Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` key; server-only |
 | `SUPABASE_DATABASE_URL` | Supabase Transaction pooler URL |
-| `ADMIN_EMAIL` or `ADMIN_ID` | Admin sign-in identifier (environment-only; not a database password) |
+| `ADMIN_ID` or `ADMIN_EMAIL` | Admin sign-in identifier (`ADMIN_ID` takes precedence; environment-only) |
 | `ADMIN_PASSWORD` | A new, strong production password (environment-only) |
 | `ADMIN_NAME` | Admin display name |
 | `APP_URL` | The deployed origin, for example `https://your-project.vercel.app` |
 
-Do not add quotes around Vercel values. Do not use a production database or production admin password for Preview deployments; use a separate Supabase project and separate credentials, or leave Preview deployments disabled. Admin self-setup and database-password fallback are disabled: if the environment credentials are absent, Admin sign-in is unavailable.
+Do not add quotes around Vercel values. Do not use a production database or production admin password for Preview deployments; use a separate Supabase project and separate credentials, or leave Preview deployments disabled. Admin self-setup and database-password fallback are disabled: if the environment credentials are absent, Admin sign-in is unavailable. For Vercel, update these values in Project Environment Variables and redeploy; `.env.local` is local-only.
 
 ### 5. Deploy and verify
 

@@ -51,7 +51,7 @@ const APP_META: Record<
     cardClay: 'clay-indigo',
     btnClay: 'clay-btn-indigo',
     iconBg: 'bg-gradient-to-br from-indigo-500 to-blue-600 text-white',
-    accessNote: 'Sign in using the administrator credentials for this installation.',
+    accessNote: 'Admin credentials are managed in .env.local, not in an installation or setup screen.',
   },
   faculty: {
     name: 'School OS Faculty',
@@ -421,7 +421,7 @@ export function StandalonePortalLogin({
                 <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
                 <span>
                   {portal === 'admin' && adminStatus.envConfigured
-                    ? 'Administrator credentials are configured for this installation.'
+                    ? 'Admin ID and password are read from server environment variables—not created during installation. Locally, edit ADMIN_ID and ADMIN_PASSWORD in .env.local, then restart the server. On Vercel, update Project Environment Variables and redeploy.'
                     : meta.accessNote}
                 </span>
               </div>
