@@ -371,4 +371,30 @@
   .no-print {
     display: none !important;
   }
+
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .student-id-card-print,
+  .student-id-card-print * {
+    visibility: visible !important;
+  }
+
+  .student-id-card-print {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 90mm !important;
+    max-width: none !important;
+    height: 120mm !important;
+    transform: translate(-50%, -50%);
+    border: 0 !important;
+    box-shadow: none !important;
+  }
 }

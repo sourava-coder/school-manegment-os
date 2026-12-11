@@ -35,6 +35,7 @@ export const schools = pgTable('schools', {
   bankIfscCode: text('bank_ifsc_code').notNull().default(''),
   bankBranch: text('bank_branch').notNull().default(''),
   idCardTemplateUrl: text('id_card_template_url'),
+  idCardTextOverrides: jsonb('id_card_text_overrides').$type<Record<string, string>>().notNull().default({}),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

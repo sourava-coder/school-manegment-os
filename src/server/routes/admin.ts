@@ -45,7 +45,11 @@ import {
   type AttendanceStatus,
 } from '../../lib/schoolLogic.ts';
 import { generateOpaqueCode, hashPassword } from '../../lib/security.ts';
-import { createAcademicSessionSchema, updateSchoolSchema } from '../schemas/school.ts';
+import {
+  createAcademicSessionSchema,
+  updateIdCardConfigSchema,
+  updateSchoolSchema,
+} from '../schemas/school.ts';
 
 export const adminRouter = Router();
 export const classesRouter = Router();
@@ -219,6 +223,34 @@ adminRouter.put('/school', requireAuth, requireRole('admin'), async (req: AuthRe
   } catch (error) {
     console.error('Update school failed:', error);
     res.status(500).json({ error: 'Failed to save school configuration.' });
+  }
+});
+
+adminRouter.put('/school/id-card', requireAuth, requireRole('admin'), async (req: AuthRequest, res) => {
+  const parsed = updateIdCardConfigSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.') || 'ID card'}: ${issue.message}`)
+      .join('; ');
+    res.status(400).json({ error: `Invalid ID card settings: ${details}` });
+    return;
+  }
+
+  try {
+    const [updated] = await db
+      .update(schools)
+      .set({
+        ...parsed.data,
+        updatedAt: new Date(),
+      })
+      .where(eq(schools.id, req.auth!.schoolId))
+      .returning();
+
+    await logAudit(req, 'ID_CARD_CONFIG_UPDATED', 'school', String(updated.id), 'Updated digital ID card template and text.');
+    res.json({ school: updated });
+  } catch (error) {
+    console.error('Update ID card settings failed:', error);
+    res.status(500).json({ error: 'Failed to save ID card settings. Verify the latest Supabase schema is applied.' });
   }
 });
 

@@ -293,14 +293,6 @@ export function resolveEnvAdminCredentials(
   };
 }
 
-export function shouldRequireAdminSetup(
-  envAdminConfigured: boolean,
-  hasClaimedDbAdminPassword: boolean,
-): boolean {
-  if (envAdminConfigured) return false;
-  return !hasClaimedDbAdminPassword;
-}
-
 export function getPortalManifestHref(portal: UserRoleName | null): string {
   if (portal === 'admin') return '/manifest-admin.webmanifest';
   if (portal === 'faculty') return '/manifest-faculty.webmanifest';

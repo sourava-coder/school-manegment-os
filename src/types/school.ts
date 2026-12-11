@@ -38,6 +38,26 @@ export interface SchoolConfig {
   bankIfscCode: string;
   bankBranch: string;
   idCardTemplateUrl: string | null;
+  idCardTextOverrides?: Partial<StudentIdCardTextOverrides> | null;
+}
+
+export interface StudentIdCardTextOverrides {
+  schoolName: string;
+  affiliation: string;
+  cardHeading: string;
+  sessionText: string;
+  nameLabel: string;
+  classSectionLabel: string;
+  rollNumberLabel: string;
+  admissionNumberLabel: string;
+  dateOfBirthLabel: string;
+  bloodGroupLabel: string;
+  guardianNameLabel: string;
+  addressLabel: string;
+  phoneLabel: string;
+  signatureLabel: string;
+  footerPhone: string;
+  footerEmail: string;
 }
 
 export interface AcademicSession {

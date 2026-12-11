@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from './index.ts';
 import { roles, schools, users } from './schema.ts';
-import { hashPassword } from '../lib/security.ts';
 import { resolveEnvAdminCredentials } from '../lib/schoolLogic.ts';
 
 let initializationPromise: Promise<void> | null = null;
@@ -77,14 +76,13 @@ async function initializeSystem(): Promise<void> {
   if (existingAdmin) return;
 
   const envAdmin = resolveEnvAdminCredentials(process.env);
-  const identifier = envAdmin.identifier || '';
   await db.insert(users).values({
     schoolId,
     roleId: adminRole.id,
-    email: identifier.includes('@') ? identifier.toLowerCase() : 'setup@schoolos.local',
-    loginCode: identifier && !identifier.includes('@') ? identifier.toUpperCase() : 'ADMIN-001',
+    email: 'setup@schoolos.local',
+    loginCode: 'ADMIN-001',
     fullName: envAdmin.fullName || 'Administrator',
-    passwordHash: envAdmin.configured && envAdmin.password ? hashPassword(envAdmin.password) : null,
+    passwordHash: null,
     isActive: true,
   });
 }

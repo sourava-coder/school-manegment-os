@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.schools (
   bank_ifsc_code TEXT NOT NULL DEFAULT '',
   bank_branch TEXT NOT NULL DEFAULT '',
   id_card_template_url TEXT,
+  id_card_text_overrides JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
@@ -479,4 +480,5 @@ ALTER TABLE public.schools
   ALTER COLUMN bank_branch SET DEFAULT '';
 
 ALTER TABLE public.schools
-  ADD COLUMN IF NOT EXISTS id_card_template_url TEXT;
+  ADD COLUMN IF NOT EXISTS id_card_template_url TEXT,
+  ADD COLUMN IF NOT EXISTS id_card_text_overrides JSONB NOT NULL DEFAULT '{}'::jsonb;

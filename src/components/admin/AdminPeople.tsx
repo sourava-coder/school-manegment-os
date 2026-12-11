@@ -764,7 +764,10 @@ export function AdminStudentsSection({
             <StudentIdCard
               student={idCardTarget}
               schoolName={school?.name || 'School OS'}
+              schoolPhone={school?.phone}
+              schoolEmail={school?.email}
               templateUrl={school?.idCardTemplateUrl}
+              textOverrides={school?.idCardTextOverrides}
             />
           </div>
         )}

@@ -21,7 +21,6 @@ import {
   resolveDatabaseConnectionConfig,
   resolveEnvAdminCredentials,
   sanitizeAppUrl,
-  shouldRequireAdminSetup,
 } from './schoolLogic.ts';
 
 test('computeInvoiceTotals calculates discounts, late fees, partial payments, and overdue states', () => {
@@ -141,7 +140,7 @@ test('standalone portal routing, delete-all confirmation, and Supabase DB resolu
   assert.equal(fallbackCfg.host, '127.0.0.1');
 });
 
-test('env admin credential resolution rejects placeholders and gates first-run setup safely', () => {
+test('env admin credential resolution rejects placeholders and accepts configured credentials', () => {
   assert.equal(resolveEnvAdminCredentials({}).configured, false);
   assert.equal(
     resolveEnvAdminCredentials({
@@ -174,9 +173,6 @@ test('env admin credential resolution rejects placeholders and gates first-run s
   assert.equal(validAlias.configured, true);
   assert.equal(validAlias.identifier, 'ADMIN-001');
 
-  assert.equal(shouldRequireAdminSetup(true, false), false);
-  assert.equal(shouldRequireAdminSetup(false, true), false);
-  assert.equal(shouldRequireAdminSetup(false, false), true);
 });
 
 test('PWA manifest resolution, theme colors, and safe app launcher generation work securely', () => {

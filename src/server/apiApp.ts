@@ -56,12 +56,19 @@ apiApp.use((req, _res, next) => {
 });
 
 apiApp.use('/api', rateLimit(60_000, 240), async (_req, res, next) => {
+  if (_req.path === '/auth/admin-status') {
+    next();
+    return;
+  }
+
   try {
     await ensureSystemInitialized();
     next();
   } catch (error) {
     console.error('Database initialization failed:', error);
-    res.status(503).json({ error: 'School database is initializing. Please retry shortly.' });
+    res.status(503).json({
+      error: 'Database startup failed. Verify SUPABASE_DATABASE_URL and run supabase/schema.sql in the Supabase SQL Editor.',
+    });
   }
 });
 

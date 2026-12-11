@@ -10,6 +10,7 @@ import {
   CreditCard,
   ExternalLink,
   Image as ImageIcon,
+  IdCard,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -51,7 +52,7 @@ import { ActionLoadingOverlay, TabTransition } from '../shared/MotionAndLoaders'
 import { ProfileEditRequestPanel } from '../shared/ProfileEditRequestPanel';
 import { StudentIdCard } from '../shared/StudentIdCard';
 
-type ParentTab = 'dashboard' | 'attendance' | 'fees' | 'academics' | 'alerts' | 'profile';
+type ParentTab = 'dashboard' | 'id-card' | 'attendance' | 'fees' | 'academics' | 'alerts' | 'profile';
 
 interface LinkedChildSummary {
   id: number;
@@ -59,6 +60,9 @@ interface LinkedChildSummary {
   admissionNumber: string;
   fullName: string;
   photoUrl: string | null;
+  dateOfBirth: string;
+  bloodGroup: string | null;
+  address: string;
   classId: number | null;
   className: string;
   sectionId: number | null;
@@ -454,6 +458,7 @@ export function ParentApp({
     badge?: number;
   }> = [
     { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+    { id: 'id-card', label: 'ID Card', icon: IdCard },
     { id: 'attendance', label: 'Attendance', icon: CalendarCheck2 },
     { id: 'fees', label: 'Fees & UPI', icon: CreditCard, badge: feeSummary.overdueCount },
     { id: 'academics', label: 'Academics', icon: BookOpen },
@@ -678,17 +683,6 @@ export function ParentApp({
                     </div>
                   </div>
 
-                  <section className="clay-card max-w-3xl p-4 sm:p-6">
-                    <h2 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-                      Digital Student ID Card
-                    </h2>
-                    <StudentIdCard
-                      student={activeChild}
-                      schoolName={school?.name || 'School OS'}
-                      templateUrl={school?.idCardTemplateUrl}
-                    />
-                  </section>
-
                   {/* Pending Approval Banner if Parent already submitted UPI */}
                   {pendingApprovalPaymentsCount > 0 && (
                     <div className="clay-sky p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -822,6 +816,31 @@ export function ParentApp({
                     </div>
                   </div>
                 </div>
+              )}
+
+              {tab === 'id-card' && (
+                <section className="mx-auto max-w-3xl space-y-4">
+                  <div className="clay-card p-5 sm:p-6">
+                    <h2 className="text-base font-extrabold font-display text-slate-900 dark:text-white">
+                      Digital ID Card — {activeChild.fullName}
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      This card is generated for your linked student. Print it or save a PDF copy.
+                    </p>
+                  </div>
+                  <StudentIdCard
+                    student={{
+                      ...activeChild,
+                      parentName: user.fullName,
+                      parentMobile: user.mobile || '',
+                    }}
+                    schoolName={school?.name || 'School OS'}
+                    schoolPhone={school?.phone}
+                    schoolEmail={school?.email}
+                    templateUrl={school?.idCardTemplateUrl}
+                    textOverrides={school?.idCardTextOverrides}
+                  />
+                </section>
               )}
 
               {/* STUDENT ATTENDANCE */}
@@ -1431,9 +1450,9 @@ export function ParentApp({
       {/* Mobile Fixed Bottom Clay Navigation */}
       <nav
         aria-label="Mobile Parent Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-18 clay-bottom-nav grid grid-cols-5 items-center px-1.5 no-print"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-18 clay-bottom-nav grid grid-cols-6 items-center px-1.5 no-print"
       >
-        {navItems.slice(0, 5).map((item) => {
+        {navItems.slice(0, 6).map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
           return (

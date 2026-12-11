@@ -30,10 +30,7 @@ import {
   verifyPassword,
   verifyRefreshToken,
 } from '../../lib/security.ts';
-import {
-  resolveEnvAdminCredentials,
-  shouldRequireAdminSetup,
-} from '../../lib/schoolLogic.ts';
+import { resolveEnvAdminCredentials } from '../../lib/schoolLogic.ts';
 
 export const authRouter = Router();
 
@@ -43,12 +40,6 @@ const loginSchema = z.object({
   portal: z.enum(['admin', 'faculty', 'parent']),
   identifier: z.string().trim().min(2).max(120),
   password: z.string().min(4).max(128),
-});
-
-const adminSetupSchema = z.object({
-  identifier: z.string().trim().min(3).max(120),
-  fullName: z.string().trim().min(2).max(100),
-  password: z.string().min(6).max(128),
 });
 
 const refreshSchema = z.object({
@@ -116,18 +107,15 @@ function formatUserResponse(
   };
 }
 
-// Check whether .env admin credentials are configured or one-time first-run setup is needed
+// Admin credentials must be provided by the server environment; they are never claimed from the database.
 authRouter.get('/admin-status', async (_req, res) => {
   try {
     const envAdmin = resolveEnvAdminCredentials(process.env);
-    const [adminRole] = await db.select().from(roles).where(eq(roles.name, 'admin')).limit(1);
-    const [adminUser] = adminRole
-      ? await db.select().from(users).where(eq(users.roleId, adminRole.id)).limit(1)
-      : [];
-
     res.json({
       envConfigured: envAdmin.configured,
-      setupRequired: shouldRequireAdminSetup(envAdmin.configured, Boolean(adminUser?.passwordHash)),
+      configurationMessage: envAdmin.configured
+        ? null
+        : 'Configure ADMIN_EMAIL or ADMIN_ID and ADMIN_PASSWORD in the server environment. Admin self-setup is disabled.',
     });
   } catch (error) {
     console.error('Admin status error:', error);
@@ -135,67 +123,10 @@ authRouter.get('/admin-status', async (_req, res) => {
   }
 });
 
-// One-time First-Run Admin Setup (ONLY available when .env ADMIN_EMAIL/ADMIN_PASSWORD are unset and no admin password is claimed yet)
-authRouter.post('/admin-setup', async (req, res) => {
-  try {
-    const envAdmin = resolveEnvAdminCredentials(process.env);
-    if (envAdmin.configured) {
-      res.status(403).json({
-        error: 'Admin login is configured via the .env file. Please sign in with your .env Admin credentials.',
-      });
-      return;
-    }
-
-    const parsed = adminSetupSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Provide a valid Admin ID/email, name, and password (min 6 characters).' });
-      return;
-    }
-
-    const [adminRole] = await db.select().from(roles).where(eq(roles.name, 'admin')).limit(1);
-    if (!adminRole) {
-      res.status(500).json({ error: 'Admin role not initialized.' });
-      return;
-    }
-
-    const [adminUser] = await db.select().from(users).where(eq(users.roleId, adminRole.id)).limit(1);
-    if (!adminUser) {
-      res.status(404).json({ error: 'School admin account not found.' });
-      return;
-    }
-    if (adminUser.passwordHash) {
-      res.status(403).json({ error: 'Admin credentials are already configured. Please sign in.' });
-      return;
-    }
-
-    const normalizedId = parsed.data.identifier.trim();
-    const isEmail = normalizedId.includes('@');
-    const [updatedAdmin] = await db
-      .update(users)
-      .set({
-        email: isEmail ? normalizedId.toLowerCase() : `${normalizedId.toLowerCase()}@admin.local`,
-        loginCode: isEmail ? 'ADM-001' : normalizedId.toUpperCase(),
-        fullName: parsed.data.fullName.trim(),
-        passwordHash: hashPassword(parsed.data.password),
-        isActive: true,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, adminUser.id))
-      .returning();
-
-    const session = await issueSessionTokens(updatedAdmin.id);
-    const [school] = await db.select().from(schools).where(eq(schools.id, updatedAdmin.schoolId)).limit(1);
-
-    res.status(201).json({
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken,
-      user: formatUserResponse(updatedAdmin, session.context),
-      school,
-    });
-  } catch (error) {
-    console.error('Admin setup failed:', error);
-    res.status(500).json({ error: 'Could not complete initial admin setup.' });
-  }
+authRouter.post('/admin-setup', (_req, res) => {
+  res.status(403).json({
+    error: 'Admin self-setup is disabled. Configure ADMIN_EMAIL or ADMIN_ID and ADMIN_PASSWORD in the server environment.',
+  });
 });
 
 authRouter.post('/login', async (req, res) => {
@@ -218,64 +149,67 @@ authRouter.post('/login', async (req, res) => {
     // ADMIN LOGIN: Strictly verify against .env ADMIN_EMAIL/ADMIN_ID & ADMIN_PASSWORD when configured
     if (portal === 'admin') {
       const envAdmin = resolveEnvAdminCredentials(process.env);
-      if (envAdmin.configured && envAdmin.identifier && envAdmin.password) {
-        const idMatches = normalized.toLowerCase() === envAdmin.identifier.toLowerCase();
-        const pwMatches = constantTimeStringEqual(password, envAdmin.password);
-        if (!idMatches || !pwMatches) {
-          res.status(401).json({
-            error: 'Invalid Admin ID or password. Please use the credentials configured in your .env file.',
-          });
-          return;
-        }
-
-        const [existingAdmin] = await db
-          .select()
-          .from(users)
-          .where(eq(users.roleId, roleRow.id))
-          .limit(1);
-
-        if (!existingAdmin || !existingAdmin.isActive) {
-          res.status(403).json({ error: 'Admin account is unavailable.' });
-          return;
-        }
-
-        const targetEmail = envAdmin.identifier.includes('@')
-          ? envAdmin.identifier.toLowerCase()
-          : existingAdmin.email;
-        const targetCode = envAdmin.identifier.includes('@')
-          ? existingAdmin.loginCode
-          : envAdmin.identifier.toUpperCase();
-        const targetName = envAdmin.fullName || existingAdmin.fullName;
-
-        let activeAdmin = existingAdmin;
-        if (
-          existingAdmin.email !== targetEmail ||
-          existingAdmin.fullName !== targetName ||
-          existingAdmin.loginCode !== targetCode
-        ) {
-          const [synced] = await db
-            .update(users)
-            .set({
-              email: targetEmail,
-              fullName: targetName,
-              loginCode: targetCode,
-              updatedAt: new Date(),
-            })
-            .where(eq(users.id, existingAdmin.id))
-            .returning();
-          if (synced) activeAdmin = synced;
-        }
-
-        const session = await issueSessionTokens(activeAdmin.id);
-        const [school] = await db.select().from(schools).where(eq(schools.id, activeAdmin.schoolId)).limit(1);
-        res.json({
-          accessToken: session.accessToken,
-          refreshToken: session.refreshToken,
-          user: formatUserResponse(activeAdmin, session.context),
-          school,
+      if (!envAdmin.configured || !envAdmin.identifier || !envAdmin.password) {
+        res.status(503).json({
+          error: 'Admin credentials are not configured in the server environment.',
         });
         return;
       }
+
+      const idMatches = normalized.toLowerCase() === envAdmin.identifier.toLowerCase();
+      const pwMatches = constantTimeStringEqual(password, envAdmin.password);
+      if (!idMatches || !pwMatches) {
+        res.status(401).json({
+          error: 'Invalid Admin ID or password. Use the credentials configured for this installation.',
+        });
+        return;
+      }
+
+      const [existingAdmin] = await db
+        .select()
+        .from(users)
+        .where(eq(users.roleId, roleRow.id))
+        .limit(1);
+
+      if (!existingAdmin || !existingAdmin.isActive) {
+        res.status(403).json({ error: 'Admin account is unavailable.' });
+        return;
+      }
+
+      const targetEmail = `admin-${existingAdmin.id}@env.local`;
+      const targetCode = `ADMIN-ENV-${existingAdmin.id}`;
+      const targetName = envAdmin.fullName || existingAdmin.fullName;
+
+      let activeAdmin = existingAdmin;
+      if (
+        existingAdmin.email !== targetEmail ||
+        existingAdmin.fullName !== targetName ||
+        existingAdmin.loginCode !== targetCode ||
+        existingAdmin.passwordHash !== null
+      ) {
+        const [synced] = await db
+          .update(users)
+          .set({
+            email: targetEmail,
+            fullName: targetName,
+            loginCode: targetCode,
+            passwordHash: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, existingAdmin.id))
+          .returning();
+        if (synced) activeAdmin = synced;
+      }
+
+      const session = await issueSessionTokens(activeAdmin.id);
+      const [school] = await db.select().from(schools).where(eq(schools.id, activeAdmin.schoolId)).limit(1);
+      res.json({
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        user: formatUserResponse(activeAdmin, session.context),
+        school,
+      });
+      return;
     }
 
     // PARENT / STUDENT LOGIN: Support signing in directly with a single Student ID (studentCode / admissionNumber)
@@ -347,10 +281,7 @@ authRouter.post('/login', async (req, res) => {
       !verifyPassword(password, matchedUser.passwordHash)
     ) {
       res.status(401).json({
-        error:
-          portal === 'admin'
-            ? 'Invalid Admin ID or password.'
-            : 'Invalid ID or password. Please use the credentials created by your School Admin.',
+        error: 'Invalid ID or password. Please use the credentials created by your School Admin.',
       });
       return;
     }

@@ -8,6 +8,7 @@ import {
   Clock,
   Download,
   FileText,
+  IdCard,
   Pencil,
   Printer,
   QrCode,
@@ -19,6 +20,11 @@ import {
 import { apiFetch, downloadCsvReport } from '../../lib/api';
 import { compressImageFile } from '../../lib/imageUpload';
 import { formatInr, isValidDeleteAllConfirmation } from '../../lib/schoolLogic';
+import {
+  DEFAULT_STUDENT_ID_CARD_TEMPLATE_URL,
+  DEFAULT_STUDENT_ID_CARD_TEXT,
+  StudentIdCard,
+} from '../shared/StudentIdCard';
 import type {
   AnnouncementItem,
   AcademicSession,
@@ -28,10 +34,52 @@ import type {
   LeaveItem,
   PendingPaymentApproval,
   SchoolConfig,
+  StudentIdCardTextOverrides,
   StudentRow,
 } from '../../types/school';
 import { ConfirmModal, EmptyState, ImageLightboxModal, StatusText } from '../shared/UiPrimitives';
 import { ActionLoadingOverlay, AnimatedModal, InlineSpinner } from '../shared/MotionAndLoaders';
+
+const STUDENT_ID_CARD_TEXT_FIELDS: Array<{
+  key: keyof StudentIdCardTextOverrides;
+  label: string;
+  placeholder?: string;
+}> = [
+  { key: 'schoolName', label: 'Card organization name', placeholder: 'Use organization name from settings' },
+  { key: 'affiliation', label: 'Affiliation / subtitle' },
+  { key: 'cardHeading', label: 'Card heading' },
+  { key: 'sessionText', label: 'Session text' },
+  { key: 'nameLabel', label: 'Name label' },
+  { key: 'classSectionLabel', label: 'Class and section label' },
+  { key: 'rollNumberLabel', label: 'Roll number label' },
+  { key: 'admissionNumberLabel', label: 'Admission number label' },
+  { key: 'dateOfBirthLabel', label: 'Date of birth label' },
+  { key: 'bloodGroupLabel', label: 'Blood group label' },
+  { key: 'guardianNameLabel', label: 'Parent / guardian label' },
+  { key: 'addressLabel', label: 'Address label' },
+  { key: 'phoneLabel', label: 'Phone label' },
+  { key: 'signatureLabel', label: 'Signature caption' },
+  { key: 'footerPhone', label: 'Footer phone (blank uses organization phone)' },
+  { key: 'footerEmail', label: 'Footer email (blank uses organization email)' },
+];
+const STUDENT_ID_CARD_TEXT_MAX_LENGTH: Record<keyof StudentIdCardTextOverrides, number> = {
+  schoolName: 120,
+  affiliation: 180,
+  cardHeading: 80,
+  sessionText: 60,
+  nameLabel: 40,
+  classSectionLabel: 40,
+  rollNumberLabel: 40,
+  admissionNumberLabel: 40,
+  dateOfBirthLabel: 40,
+  bloodGroupLabel: 40,
+  guardianNameLabel: 40,
+  addressLabel: 40,
+  phoneLabel: 40,
+  signatureLabel: 60,
+  footerPhone: 50,
+  footerEmail: 100,
+};
 
 export function AdminFeesSection({
   invoices,
@@ -953,6 +1001,7 @@ export function AdminCommunicationAndReports({
   announcements,
   leaves,
   classes,
+  students,
   school,
   auditLogs,
   academicSessions,
@@ -966,9 +1015,10 @@ export function AdminCommunicationAndReports({
   school: SchoolConfig | null;
   auditLogs: AuditLogItem[];
   academicSessions: AcademicSession[];
+  students: StudentRow[];
   onRefresh: () => void;
   onFeedback: (msg: string, isError?: boolean) => void;
-  mode: 'communication' | 'reports' | 'settings';
+  mode: 'communication' | 'reports' | 'settings' | 'id-card';
 }) {
   const [noticeForm, setNoticeForm] = useState({
     title: '',
@@ -994,7 +1044,14 @@ export function AdminCommunicationAndReports({
           bankAccountNumber: school.bankAccountNumber,
           bankIfscCode: school.bankIfscCode,
           bankBranch: school.bankBranch,
-          idCardTemplateUrl: school.idCardTemplateUrl || '',
+          idCardTemplateUrl:
+            !school.idCardTemplateUrl || school.idCardTemplateUrl === '/student-id-card-template.jpg'
+              ? DEFAULT_STUDENT_ID_CARD_TEMPLATE_URL
+              : school.idCardTemplateUrl,
+          idCardTextOverrides: {
+            ...DEFAULT_STUDENT_ID_CARD_TEXT,
+            ...school.idCardTextOverrides,
+          },
         }
       : null,
   );
@@ -1012,6 +1069,7 @@ export function AdminCommunicationAndReports({
     rows: Array<Array<unknown>>;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewStudentId, setPreviewStudentId] = useState<number | null>(null);
   const [editNoticeTarget, setEditNoticeTarget] = useState<AnnouncementItem | null>(null);
   const [editNoticeForm, setEditNoticeForm] = useState({
     title: '',
@@ -1081,7 +1139,20 @@ export function AdminCommunicationAndReports({
       await apiFetch('/api/admin/school', {
         method: 'PUT',
         body: {
-          ...schoolDraft,
+          name: schoolDraft.name,
+          address: schoolDraft.address,
+          phone: schoolDraft.phone,
+          email: schoolDraft.email,
+          timings: schoolDraft.timings,
+          facultyCheckInCutoff: schoolDraft.facultyCheckInCutoff,
+          facultyAttendanceMethod: schoolDraft.facultyAttendanceMethod,
+          upiId: schoolDraft.upiId,
+          upiPayeeName: schoolDraft.upiPayeeName,
+          bankName: schoolDraft.bankName,
+          bankAccountHolder: schoolDraft.bankAccountHolder,
+          bankAccountNumber: schoolDraft.bankAccountNumber,
+          bankIfscCode: schoolDraft.bankIfscCode,
+          bankBranch: schoolDraft.bankBranch,
           workingDays: school.workingDays,
           holidays: school.holidays,
         },
@@ -1090,6 +1161,27 @@ export function AdminCommunicationAndReports({
       onRefresh();
     } catch (err) {
       onFeedback(err instanceof Error ? err.message : 'Failed to save settings.', true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveIdCard(e: React.FormEvent) {
+    e.preventDefault();
+    if (!schoolDraft || !school) return;
+    setBusy(true);
+    try {
+      await apiFetch('/api/admin/school/id-card', {
+        method: 'PUT',
+        body: {
+          idCardTemplateUrl: schoolDraft.idCardTemplateUrl,
+          idCardTextOverrides: schoolDraft.idCardTextOverrides,
+        },
+      });
+      await onRefresh();
+      onFeedback('Digital ID card template and text saved.');
+    } catch (err) {
+      onFeedback(err instanceof Error ? err.message : 'Failed to save digital ID card settings.', true);
     } finally {
       setBusy(false);
     }
@@ -1182,6 +1274,177 @@ export function AdminCommunicationAndReports({
     } finally {
       setWipingAll(false);
     }
+  }
+
+  if (mode === 'id-card') {
+    const previewStudent = students.find((student) => student.id === previewStudentId) ?? students[0];
+    return (
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <form onSubmit={handleSaveIdCard} className="clay-card space-y-5 p-5 sm:p-6">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Digital ID Card Template</h2>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Replace the shared artwork and edit its labels and organization text. Save here to apply changes to all student cards.
+            </p>
+          </div>
+
+          {schoolDraft && (
+            <>
+              <div className="space-y-3">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Upload card artwork
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        const idCardTemplateUrl = await compressImageFile(file, {
+                          maxDimension: 1800,
+                          quality: 0.86,
+                          maxDataUrlLength: 3_500_000,
+                        });
+                        setSchoolDraft((current) =>
+                          current ? { ...current, idCardTemplateUrl } : current,
+                        );
+                        onFeedback('New card artwork loaded. Save ID card settings to apply it.');
+                      } catch (err) {
+                        onFeedback(err instanceof Error ? err.message : 'Unable to process the ID card image.', true);
+                      } finally {
+                        e.target.value = '';
+                      }
+                    }}
+                    className="clay-input mt-2 w-full min-h-[42px] px-3 py-2 text-xs"
+                  />
+                </label>
+                <p className="text-[11px] text-slate-500">
+                  PNG, JPG, or WebP under 10 MB. The image is compressed before it is saved.
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSchoolDraft((current) =>
+                      current
+                        ? { ...current, idCardTemplateUrl: DEFAULT_STUDENT_ID_CARD_TEMPLATE_URL }
+                        : current,
+                    )
+                  }
+                  className="text-xs font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+                >
+                  Restore the supplied blank template
+                </button>
+              </div>
+
+              <div className="border-t border-indigo-100 pt-4 dark:border-slate-700">
+                <h3 className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  Edit card text
+                </h3>
+                <p className="mb-3 mt-1 text-[11px] text-slate-500">
+                  These labels and organization details are shared across cards. Student-specific information comes from each student record.
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {STUDENT_ID_CARD_TEXT_FIELDS.map(({ key, label, placeholder }) => (
+                    <div key={key}>
+                      <label
+                        htmlFor={`id-card-${key}`}
+                        className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300"
+                      >
+                        {label}
+                      </label>
+                      <input
+                        id={`id-card-${key}`}
+                        type="text"
+                        maxLength={STUDENT_ID_CARD_TEXT_MAX_LENGTH[key]}
+                        value={schoolDraft.idCardTextOverrides[key]}
+                        placeholder={placeholder}
+                        onChange={(e) =>
+                          setSchoolDraft((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  idCardTextOverrides: {
+                                    ...current.idCardTextOverrides,
+                                    [key]: e.target.value,
+                                  },
+                                }
+                              : current,
+                          )
+                        }
+                        className="clay-input w-full min-h-[40px] px-3 text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="clay-btn clay-btn-indigo inline-flex min-h-[42px] w-full items-center justify-center gap-2 px-5 text-xs font-bold disabled:opacity-60"
+              >
+                {busy ? <InlineSpinner className="h-4 w-4" /> : <IdCard className="h-4 w-4" />}
+                {busy ? 'Saving ID card settings…' : 'Save Digital ID Card'}
+              </button>
+            </>
+          )}
+        </form>
+
+        <section className="clay-card space-y-4 p-5 sm:p-6">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Live Card Preview</h2>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Preview uses the current student record and your unsaved text changes.
+            </p>
+          </div>
+          {students.length > 1 && (
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+              Preview student
+              <select
+                value={previewStudent?.id ?? ''}
+                onChange={(e) => setPreviewStudentId(Number(e.target.value))}
+                className="clay-input mt-1 w-full min-h-[40px] px-3 text-xs"
+              >
+                {students.map((student) => (
+                  <option key={student.id} value={student.id}>
+                    {student.fullName} · {student.admissionNumber}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {schoolDraft && previewStudent ? (
+            <StudentIdCard
+              student={previewStudent}
+              schoolName={schoolDraft.name}
+              schoolPhone={schoolDraft.phone}
+              schoolEmail={schoolDraft.email}
+              templateUrl={schoolDraft.idCardTemplateUrl}
+              textOverrides={schoolDraft.idCardTextOverrides}
+            />
+          ) : schoolDraft ? (
+            <div className="flex justify-center rounded-xl bg-slate-50 p-4 dark:bg-slate-900">
+              <img
+                src={schoolDraft.idCardTemplateUrl || DEFAULT_STUDENT_ID_CARD_TEMPLATE_URL}
+                alt="Current student ID card artwork"
+                className="max-h-[560px] w-full max-w-[420px] rounded-lg border border-slate-200 object-contain dark:border-slate-700"
+              />
+            </div>
+          ) : (
+            <EmptyState
+              title="Organization settings unavailable"
+              description="Refresh the admin panel and try again."
+            />
+          )}
+          {students.length === 0 && (
+            <p className="text-center text-xs text-slate-500">
+              Add a student to preview personalized card details.
+            </p>
+          )}
+        </section>
+        <ActionLoadingOverlay visible={busy} label="Saving digital ID card settings..." />
+      </div>
+    );
   }
 
   if (mode === 'communication') {
@@ -1662,54 +1925,6 @@ export function AdminCommunicationAndReports({
                   />
                 </div>
               </div>
-              <div className="border-t border-indigo-100 pt-4 dark:border-slate-700">
-                <label className="mb-2 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Student ID card image/template (one image for all students)
-                </label>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    try {
-                      const idCardTemplateUrl = await compressImageFile(file, {
-                        maxDimension: 1400,
-                        quality: 0.82,
-                        maxDataUrlLength: 600_000,
-                      });
-                      setSchoolDraft((current) =>
-                        current ? { ...current, idCardTemplateUrl } : current,
-                      );
-                    } catch (err) {
-                      onFeedback(err instanceof Error ? err.message : 'Unable to process the ID card image.', true);
-                    } finally {
-                      e.target.value = '';
-                    }
-                  }}
-                  className="clay-input w-full min-h-[42px] px-3 py-2 text-xs"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Upload your sample card image with clear space for each student&apos;s photo and details.
-                </p>
-                {schoolDraft.idCardTemplateUrl && (
-                  <div className="mt-3 space-y-2">
-                    <img
-                      src={schoolDraft.idCardTemplateUrl}
-                      alt="Student ID card template preview"
-                      className="max-h-40 w-full rounded-lg border border-slate-200 object-contain dark:border-slate-700"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setSchoolDraft({ ...schoolDraft, idCardTemplateUrl: '' })}
-                      className="text-xs font-semibold text-rose-600 hover:underline"
-                    >
-                      Remove ID card image
-                    </button>
-                  </div>
-                )}
-              </div>
-
               <div className="pt-2 border-t border-indigo-100 dark:border-slate-700 grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-indigo-700 dark:text-indigo-300 mb-1">UPI ID</label>

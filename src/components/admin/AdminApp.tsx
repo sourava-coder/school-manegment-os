@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   CreditCard,
   GraduationCap,
+  IdCard,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -56,6 +57,7 @@ type AdminTab =
   | 'dashboard'
   | 'classes'
   | 'students'
+  | 'id-card'
   | 'faculty'
   | 'profileApprovals'
   | 'attendance'
@@ -187,6 +189,7 @@ export function AdminApp({
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'classes', label: 'Classes & Sections', icon: BookOpen },
     { id: 'students', label: 'Students', icon: Users },
+    { id: 'id-card', label: 'Digital ID Card', icon: IdCard },
     { id: 'faculty', label: 'Faculty', icon: GraduationCap },
     { id: 'profileApprovals', label: 'Profile Approvals', badge: pendingProfileCount || undefined, icon: UserCheck },
     { id: 'attendance', label: 'Attendance', icon: CalendarCheck2 },
@@ -200,6 +203,7 @@ export function AdminApp({
   const mobileTabs: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
     { id: 'students', label: 'Students', icon: Users },
+    { id: 'id-card', label: 'ID Card', icon: IdCard },
     { id: 'attendance', label: 'Attend', icon: CalendarCheck2 },
     { id: 'fees', label: 'Fees/UPI', icon: CreditCard },
     { id: 'settings', label: 'More', icon: Settings },
@@ -484,12 +488,13 @@ export function AdminApp({
                 />
               )}
 
-              {(tab === 'communication' || tab === 'reports' || tab === 'settings') && (
+              {(tab === 'communication' || tab === 'reports' || tab === 'settings' || tab === 'id-card') && (
                 <AdminCommunicationAndReports
                   mode={tab}
                   announcements={announcements}
                   leaves={leaves}
                   classes={classes}
+                  students={students}
                   school={schoolState}
                   auditLogs={auditLogs}
                   academicSessions={academicSessions}
@@ -505,7 +510,7 @@ export function AdminApp({
       {/* Fixed Mobile Bottom Navigation */}
       <nav
         aria-label="Admin mobile tabs"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-16 clay-bottom-nav grid grid-cols-5 no-print"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-16 clay-bottom-nav grid grid-cols-6 no-print"
       >
         {mobileTabs.map((item) => {
           const Icon = item.icon;

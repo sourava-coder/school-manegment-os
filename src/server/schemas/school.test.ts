@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAcademicSessionSchema, updateSchoolSchema } from './school.ts';
+import {
+  createAcademicSessionSchema,
+  updateIdCardConfigSchema,
+  updateSchoolSchema,
+} from './school.ts';
 
 const validSchoolConfiguration = {
   name: 'Example School',
@@ -24,6 +28,76 @@ const validSchoolConfiguration = {
 
 test('school settings allow empty payment details and a blank ID-card template', () => {
   assert.equal(updateSchoolSchema.safeParse(validSchoolConfiguration).success, true);
+});
+
+test('school settings accept bounded editable ID-card text overrides', () => {
+  const overrides = {
+    schoolName: 'School OS',
+    affiliation: '',
+    cardHeading: 'STUDENT IDENTITY CARD',
+    sessionText: 'SESSION: 2026-27',
+    nameLabel: 'Name:',
+    classSectionLabel: 'Class & Sec:',
+    rollNumberLabel: 'Roll No:',
+    admissionNumberLabel: 'Admission No:',
+    dateOfBirthLabel: 'D.O.B:',
+    bloodGroupLabel: 'Blood Group:',
+    guardianNameLabel: 'Guardian:',
+    addressLabel: 'Address:',
+    phoneLabel: 'Phone No:',
+    signatureLabel: 'Principal Signature',
+    footerPhone: '',
+    footerEmail: '',
+  };
+  const parsed = updateSchoolSchema.safeParse({
+    ...validSchoolConfiguration,
+    idCardTextOverrides: overrides,
+  });
+  assert.equal(parsed.success, true);
+
+  const invalid = updateSchoolSchema.safeParse({
+    ...validSchoolConfiguration,
+    idCardTextOverrides: {
+      ...overrides,
+      cardHeading: 'x'.repeat(81),
+    },
+  });
+  assert.equal(invalid.success, false);
+});
+
+test('ID card settings can be saved independently with large compressed artwork', () => {
+  const overrides = {
+    schoolName: 'School OS',
+    affiliation: '',
+    cardHeading: 'STUDENT IDENTITY CARD',
+    sessionText: 'SESSION: 2026-27',
+    nameLabel: 'Name:',
+    classSectionLabel: 'Class & Sec:',
+    rollNumberLabel: 'Roll No:',
+    admissionNumberLabel: 'Admission No:',
+    dateOfBirthLabel: 'D.O.B:',
+    bloodGroupLabel: 'Blood Group:',
+    guardianNameLabel: "Father's Name:",
+    addressLabel: 'Address:',
+    phoneLabel: 'Phone No:',
+    signatureLabel: 'Principal Signature',
+    footerPhone: '',
+    footerEmail: '',
+  };
+  assert.equal(
+    updateIdCardConfigSchema.safeParse({
+      idCardTemplateUrl: `data:image/jpeg;base64,${'a'.repeat(1_500_000)}`,
+      idCardTextOverrides: overrides,
+    }).success,
+    true,
+  );
+  assert.equal(
+    updateIdCardConfigSchema.safeParse({
+      idCardTemplateUrl: `data:image/jpeg;base64,${'a'.repeat(4_000_001)}`,
+      idCardTextOverrides: overrides,
+    }).success,
+    false,
+  );
 });
 
 test('school settings allow blank contact fields but still validate non-empty email addresses', () => {

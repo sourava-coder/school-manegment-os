@@ -1,5 +1,29 @@
 import { z } from 'zod';
 
+const idCardTextOverridesSchema = z.object({
+  schoolName: z.string().trim().max(120),
+  affiliation: z.string().trim().max(180),
+  cardHeading: z.string().trim().max(80),
+  sessionText: z.string().trim().max(60),
+  nameLabel: z.string().trim().max(40),
+  classSectionLabel: z.string().trim().max(40),
+  rollNumberLabel: z.string().trim().max(40),
+  admissionNumberLabel: z.string().trim().max(40),
+  dateOfBirthLabel: z.string().trim().max(40),
+  bloodGroupLabel: z.string().trim().max(40),
+  guardianNameLabel: z.string().trim().max(40),
+  addressLabel: z.string().trim().max(40),
+  phoneLabel: z.string().trim().max(40),
+  signatureLabel: z.string().trim().max(60),
+  footerPhone: z.string().trim().max(50),
+  footerEmail: z.string().trim().max(100),
+});
+
+export const updateIdCardConfigSchema = z.object({
+  idCardTemplateUrl: z.string().max(4_000_000),
+  idCardTextOverrides: idCardTextOverridesSchema,
+});
+
 function optionalConfigText(minLength: number, maxLength: number, label: string) {
   return z
     .string()
@@ -30,7 +54,8 @@ export const updateSchoolSchema = z.object({
   bankAccountNumber: optionalConfigText(4, 40, 'Account number').optional(),
   bankIfscCode: optionalConfigText(4, 24, 'IFSC code').optional(),
   bankBranch: optionalConfigText(2, 120, 'Bank branch').optional(),
-  idCardTemplateUrl: z.string().max(700_000).optional().or(z.literal('')),
+  idCardTemplateUrl: z.string().max(4_000_000).optional().or(z.literal('')),
+  idCardTextOverrides: idCardTextOverridesSchema.optional(),
 });
 
 const isoDateSchema = z

@@ -223,15 +223,14 @@ export function StandalonePortalLogin({
   const { isInstalled } = usePWAInstall();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [setupName, setSetupName] = useState('Administrator');
   const [adminStatus, setAdminStatus] = useState<{
     checked: boolean;
     envConfigured: boolean;
-    setupRequired: boolean;
+    configurationMessage: string | null;
   }>({
     checked: portal !== 'admin',
     envConfigured: false,
-    setupRequired: false,
+    configurationMessage: null,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -258,11 +257,14 @@ export function StandalonePortalLogin({
 
   useEffect(() => {
     if (portal !== 'admin') {
-      setAdminStatus({ checked: true, envConfigured: false, setupRequired: false });
+      setAdminStatus({ checked: true, envConfigured: false, configurationMessage: null });
       return;
     }
     let cancelled = false;
-    apiFetch<{ envConfigured: boolean; setupRequired: boolean }>('/api/auth/admin-status', {
+    apiFetch<{
+      envConfigured: boolean;
+      configurationMessage: string | null;
+    }>('/api/auth/admin-status', {
       skipAuth: true,
     })
       .then((res) => {
@@ -270,13 +272,13 @@ export function StandalonePortalLogin({
           setAdminStatus({
             checked: true,
             envConfigured: res.envConfigured,
-            setupRequired: res.setupRequired,
+            configurationMessage: res.configurationMessage,
           });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setAdminStatus({ checked: true, envConfigured: false, setupRequired: false });
+          setAdminStatus({ checked: true, envConfigured: false, configurationMessage: null });
         }
       });
     return () => {
@@ -302,31 +304,6 @@ export function StandalonePortalLogin({
       setBusy(false);
     }
   }
-
-  async function handleInitialAdminSetup(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const res = await apiFetch<LoginResponse>('/api/auth/admin-setup', {
-        method: 'POST',
-        skipAuth: true,
-        body: {
-          identifier,
-          fullName: setupName,
-          password,
-        },
-      });
-      setAuthTokens(res.accessToken, res.refreshToken);
-      onAuthenticated(res.user, res.school);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Initial admin setup failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const showAdminSetup = portal === 'admin' && adminStatus.checked && adminStatus.setupRequired;
 
   return (
     <div className="min-h-screen clay-canvas text-slate-900 dark:text-slate-100 flex flex-col">
@@ -377,7 +354,7 @@ export function StandalonePortalLogin({
                 {meta.name}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {showAdminSetup ? 'One-Time Admin Setup' : 'Authorized Personnel Only'}
+                Authorized Personnel Only
               </p>
             </div>
           </div>
@@ -393,69 +370,13 @@ export function StandalonePortalLogin({
               <InlineSpinner className="w-4 h-4" />
               <span>Checking admin configuration...</span>
             </div>
-          ) : showAdminSetup ? (
-            <form onSubmit={handleInitialAdminSetup} className="mt-6 space-y-4">
-              <div className="clay-indigo p-3.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                Administrator credentials are not configured yet. Create your Admin ID and password below, or configure them in the server environment.
-              </div>
-
-              <div>
-                <label htmlFor="setup-name" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Admin Name
-                </label>
-                <input
-                  id="setup-name"
-                  type="text"
-                  required
-                  value={setupName}
-                  onChange={(e) => setSetupName(e.target.value)}
-                  placeholder="Administrator"
-                  className="clay-input w-full min-h-[44px] px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="setup-id" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Admin ID or Email
-                </label>
-                <input
-                  id="setup-id"
-                  type="text"
-                  required
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="Enter admin email"
-                  className="clay-input w-full min-h-[44px] px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="setup-pw" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Admin Password (min 6 characters)
-                </label>
-                <input
-                  id="setup-pw"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create a strong admin password"
-                  className="clay-input w-full min-h-[44px] px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={busy}
-                className={`w-full min-h-[46px] text-sm inline-flex items-center justify-center gap-2 clay-btn ${meta.btnClay} disabled:opacity-60`}
-              >
-                {busy && <InlineSpinner />}
-                <span>{busy ? 'Activating Admin...' : 'Save Admin Login & Enter'}</span>
-              </button>
-            </form>
           ) : (
             <form onSubmit={handleCredentialLogin} className="mt-6 space-y-4">
+              {portal === 'admin' && adminStatus.configurationMessage && (
+                <div role="alert" className="clay-amber p-3.5 text-xs text-amber-900 dark:text-amber-100 leading-relaxed">
+                  {adminStatus.configurationMessage}
+                </div>
+              )}
               <div>
                 <label htmlFor="auth-identifier" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   {meta.identifierLabel}
@@ -489,7 +410,7 @@ export function StandalonePortalLogin({
 
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || (portal === 'admin' && Boolean(adminStatus.configurationMessage))}
                 className={`w-full min-h-[46px] text-sm inline-flex items-center justify-center gap-2 clay-btn ${meta.btnClay} disabled:opacity-60`}
               >
                 {busy && <InlineSpinner />}
