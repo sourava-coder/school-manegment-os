@@ -52,6 +52,7 @@ import { AdminClassesSection, AdminExaminationsSection } from './AdminAcademics'
 import { AdminFacultySection, AdminStudentsSection } from './AdminPeople';
 import { AdminCommunicationAndReports, AdminFeesSection } from './AdminOperations';
 import { AdminProfileApprovals } from './AdminProfileApprovals';
+import { AdminIdCardStudio } from './AdminIdCardStudio';
 
 type AdminTab =
   | 'dashboard'
@@ -82,6 +83,7 @@ export function AdminApp({
 }) {
   const [tab, setTab] = useState<AdminTab>('dashboard');
   const [loading, setLoading] = useState(true);
+  const [initialDetailsLoaded, setInitialDetailsLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
@@ -116,8 +118,8 @@ export function AdminApp({
   const loadAll = useCallback(async () => {
     setError(null);
     try {
-      const [dash, cls, stu, fac, inv, pendPay, rem, ex, ann, lv, aud, sch, att, facAtt, notif, profReqs] = await Promise.all([
-        apiFetch<AdminDashboardData>('/api/admin/dashboard'),
+      const dashboardRequest = apiFetch<AdminDashboardData>('/api/admin/dashboard');
+      const detailsRequest = Promise.all([
         apiFetch<{ classes: ClassItem[] }>('/api/classes'),
         apiFetch<{ students: StudentRow[] }>('/api/students'),
         apiFetch<{ faculty: FacultyRow[] }>('/api/faculty'),
@@ -133,8 +135,17 @@ export function AdminApp({
         apiFetch<{ records: Array<any> }>('/api/attendance/faculty'),
         apiFetch<{ notifications: NotificationItem[]; unreadCount: number }>('/api/notifications'),
         apiFetch<{ requests: ProfileChangeRequestItem[] }>('/api/profile-requests'),
-      ]);
+      ]).then(
+        (data) => ({ ok: true as const, data }),
+        (error: unknown) => ({ ok: false as const, error }),
+      );
+      const dash = await dashboardRequest;
       setDashboard(dash);
+      setLoading(false);
+
+      const details = await detailsRequest;
+      if (!details.ok) throw details.error;
+      const [cls, stu, fac, inv, pendPay, rem, ex, ann, lv, aud, sch, att, facAtt, notif, profReqs] = details.data;
       setClasses(cls.classes);
       setStudents(stu.students);
       setFaculty(fac.faculty);
@@ -152,6 +163,7 @@ export function AdminApp({
       setNotifications(notif.notifications);
       setUnreadCount(notif.unreadCount);
       setProfileRequests(profReqs.requests);
+      setInitialDetailsLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load school administration data.');
     } finally {
@@ -189,8 +201,8 @@ export function AdminApp({
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'classes', label: 'Classes & Sections', icon: BookOpen },
     { id: 'students', label: 'Students', icon: Users },
-    { id: 'id-card', label: 'Digital ID Card', icon: IdCard },
     { id: 'faculty', label: 'Faculty', icon: GraduationCap },
+    { id: 'id-card', label: 'ID Cards & Templates', icon: IdCard },
     { id: 'profileApprovals', label: 'Profile Approvals', badge: pendingProfileCount || undefined, icon: UserCheck },
     { id: 'attendance', label: 'Attendance', icon: CalendarCheck2 },
     { id: 'fees', label: 'Fees & UPI', badge: pendingPayments.length || undefined, icon: CreditCard },
@@ -361,7 +373,7 @@ export function AdminApp({
           )}
 
           {error && <ErrorBanner message={error} onRetry={loadAll} />}
-          {loading ? (
+          {loading || (tab !== 'dashboard' && !initialDetailsLoaded) ? (
             <LoadingSkeleton rows={6} />
           ) : (
             <TabTransition tabKey={tab}>
@@ -488,7 +500,11 @@ export function AdminApp({
                 />
               )}
 
-              {(tab === 'communication' || tab === 'reports' || tab === 'settings' || tab === 'id-card') && (
+              {tab === 'id-card' && (
+                <AdminIdCardStudio onFeedback={notify} />
+              )}
+
+              {(tab === 'communication' || tab === 'reports' || tab === 'settings') && (
                 <AdminCommunicationAndReports
                   mode={tab}
                   announcements={announcements}

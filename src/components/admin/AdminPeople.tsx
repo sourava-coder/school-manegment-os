@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Pencil, Search, Trash2, UserPlus } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
-import { compressImageFile } from '../../lib/imageUpload';
 import { formatInr } from '../../lib/schoolLogic';
 import type { ClassItem, FacultyRow, StudentRow } from '../../types/school';
 import type { SchoolConfig } from '../../types/school';
 import { Avatar, ConfirmModal, EmptyState, StatusText } from '../shared/UiPrimitives';
 import { StudentIdCard } from '../shared/StudentIdCard';
 import { AnimatedModal, InlineSpinner } from '../shared/MotionAndLoaders';
+import { StudentPhotoUploader } from '../shared/StudentPhotoUploader';
 
 export function AdminStudentsSection({
   students,
@@ -43,6 +43,8 @@ export function AdminStudentsSection({
     parentName: '',
     parentMobile: '',
     parentPassword: '',
+    photoUrl: '' as string | null,
+    bloodGroup: '',
     status: 'active' as 'active' | 'graduated' | 'suspended' | 'withdrawn',
   });
   const [deleteTarget, setDeleteTarget] = useState<StudentRow | null>(null);
@@ -101,6 +103,7 @@ export function AdminStudentsSection({
         method: 'POST',
         body: {
           ...form,
+          photoUrl: form.photoUrl || null,
           rollNumber: form.rollNumber ? Number(form.rollNumber) : undefined,
           classId: selectedFormClass.id,
           sectionId: targetSection,
@@ -149,6 +152,8 @@ export function AdminStudentsSection({
       parentName: st.parentName,
       parentMobile: st.parentMobile,
       parentPassword: '',
+      photoUrl: st.photoUrl,
+      bloodGroup: st.bloodGroup || '',
       status: (st.status as 'active' | 'graduated' | 'suspended' | 'withdrawn') || 'active',
     });
   }
@@ -170,6 +175,8 @@ export function AdminStudentsSection({
           parentName: editForm.parentName.trim() || undefined,
           parentMobile: editForm.parentMobile.trim() || undefined,
           parentPassword: editForm.parentPassword.trim() || undefined,
+          photoUrl: editForm.photoUrl,
+          bloodGroup: editForm.bloodGroup || null,
           status: editForm.status,
         },
       });
@@ -315,40 +322,13 @@ export function AdminStudentsSection({
               <label htmlFor="st-photo" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
                 Student Photo (optional)
               </label>
-              <input
-                id="st-photo"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  try {
-                    const photoUrl = await compressImageFile(file, {
-                      maxDimension: 640,
-                      quality: 0.82,
-                      maxDataUrlLength: 250_000,
-                    });
-                    setForm((current) => ({ ...current, photoUrl }));
-                  } catch (err) {
-                    onFeedback(err instanceof Error ? err.message : 'Unable to process the student photo.', true);
-                  } finally {
-                    e.target.value = '';
-                  }
-                }}
-                className="clay-input w-full min-h-[42px] px-3 py-2 text-xs"
+              <StudentPhotoUploader
+                photoUrl={form.photoUrl || null}
+                fullName={form.fullName || 'Student'}
+                accent="indigo"
+                compact
+                onChange={(photoUrl) => setForm((current) => ({ ...current, photoUrl: photoUrl || '' }))}
               />
-              {form.photoUrl && (
-                <div className="mt-2 flex items-center gap-2">
-                  <Avatar src={form.photoUrl} name={form.fullName} size="sm" />
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, photoUrl: '' })}
-                    className="text-xs font-semibold text-rose-600 hover:underline"
-                  >
-                    Remove photo
-                  </button>
-                </div>
-              )}
             </div>
             <div>
               <label htmlFor="st-gender" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
@@ -728,6 +708,14 @@ export function AdminStudentsSection({
                 className="clay-input w-full min-h-[42px] px-3 text-sm"
               />
             </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Blood Group</label>
+              <input value={editForm.bloodGroup} onChange={(e) => setEditForm({ ...editForm, bloodGroup: e.target.value })} className="clay-input w-full min-h-[42px] px-3 text-sm" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">Student ID Photo</label>
+              <StudentPhotoUploader photoUrl={editForm.photoUrl} fullName={editForm.fullName || editTarget?.fullName || 'Student'} accent="indigo" compact onChange={(photoUrl) => setEditForm((current) => ({ ...current, photoUrl }))} />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -810,6 +798,7 @@ export function AdminFacultySection({
     department: 'Sciences',
     qualification: 'M.Sc. Education',
     designation: 'Faculty Teacher',
+    photoUrl: '' as string | null,
     isHeadFaculty: false,
     classId: defaultClass?.id || 0,
     sectionId: defaultClass?.sections[0]?.id || 0,
@@ -825,6 +814,7 @@ export function AdminFacultySection({
     department: '',
     qualification: '',
     designation: '',
+    photoUrl: '' as string | null,
     isHeadFaculty: false,
     status: 'active' as 'active' | 'on_leave' | 'inactive',
     newPassword: '',
@@ -841,6 +831,7 @@ export function AdminFacultySection({
         method: 'POST',
         body: {
           ...form,
+          photoUrl: form.photoUrl || null,
           classId: selectedCls?.id,
           sectionId: form.sectionId || selectedCls?.sections[0]?.id,
         },
@@ -849,7 +840,7 @@ export function AdminFacultySection({
         `Created faculty account ${res.faculty.fullName} — Login ID: ${res.faculty.facultyCode} (${res.faculty.email}).`,
       );
       setShowCreate(false);
-      setForm((p) => ({ ...p, fullName: '', facultyCode: '', email: '', phone: '', password: '' }));
+      setForm((p) => ({ ...p, fullName: '', facultyCode: '', email: '', phone: '', password: '', photoUrl: null }));
       onRefresh();
     } catch (err) {
       onFeedback(err instanceof Error ? err.message : 'Unable to add faculty.', true);
@@ -868,6 +859,7 @@ export function AdminFacultySection({
       department: fac.department,
       qualification: fac.qualification,
       designation: fac.designation,
+      photoUrl: fac.photoUrl ?? fac.avatarUrl ?? null,
       isHeadFaculty: fac.isHeadFaculty,
       status: (fac.status as 'active' | 'on_leave' | 'inactive') || 'active',
       newPassword: '',
@@ -889,6 +881,7 @@ export function AdminFacultySection({
           department: editForm.department.trim(),
           qualification: editForm.qualification.trim(),
           designation: editForm.designation.trim(),
+          photoUrl: editForm.photoUrl,
           isHeadFaculty: editForm.isHeadFaculty,
           status: editForm.status,
           newPassword: editForm.newPassword.trim() || undefined,
@@ -947,6 +940,16 @@ export function AdminFacultySection({
 
       {showCreate && (
         <form onSubmit={handleCreateFaculty} className="clay-card p-6 space-y-4">
+          <div className="clay-emerald p-4">
+            <p className="mb-3 text-xs font-extrabold">Faculty ID Card Photo</p>
+            <StudentPhotoUploader
+              photoUrl={form.photoUrl}
+              fullName={form.fullName || 'Faculty Member'}
+              accent="indigo"
+              compact
+              onChange={(photoUrl) => setForm((current) => ({ ...current, photoUrl }))}
+            />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <input
               type="text"
@@ -1137,6 +1140,16 @@ export function AdminFacultySection({
           <h3 className="text-base font-extrabold font-display text-slate-900 dark:text-white">
             Edit Faculty — {editTarget?.facultyCode}
           </h3>
+          <div className="clay-emerald p-4">
+            <p className="mb-3 text-xs font-extrabold">Faculty ID Card Photo</p>
+            <StudentPhotoUploader
+              photoUrl={editForm.photoUrl}
+              fullName={editForm.fullName || editTarget?.fullName || 'Faculty Member'}
+              accent="indigo"
+              compact
+              onChange={(photoUrl) => setEditForm((current) => ({ ...current, photoUrl }))}
+            />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">

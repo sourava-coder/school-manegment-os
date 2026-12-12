@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Image as ImageIcon,
+  IdCard,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -50,6 +51,7 @@ import {
 } from '../shared/UiPrimitives';
 import { ActionLoadingOverlay, TabTransition } from '../shared/MotionAndLoaders';
 import { ProfileEditRequestPanel } from '../shared/ProfileEditRequestPanel';
+import { PersonalDigitalIdPanel } from '../shared/PersonalDigitalIdPanel';
 
 type FacultyTab =
   | 'dashboard'
@@ -58,6 +60,7 @@ type FacultyTab =
   | 'students'
   | 'academics'
   | 'communication'
+  | 'id-card'
   | 'profile';
 
 export function FacultyApp({
@@ -134,28 +137,37 @@ export function FacultyApp({
   const loadData = useCallback(async () => {
     setError(null);
     try {
-      const [facRes, clsRes, stuRes, ownAttRes, ttRes, hwRes, exRes, annRes, lvRes, payRes, notifRes] =
-        await Promise.all([
-          apiFetch<{ faculty: FacultyRow[] }>('/api/faculty'),
-          apiFetch<{ classes: ClassItem[] }>('/api/classes'),
-          apiFetch<{ students: StudentRow[] }>('/api/students'),
-          apiFetch<typeof ownAttendance>('/api/attendance/faculty'),
-          apiFetch<{ timetable: Array<any> }>('/api/academics/timetable'),
-          apiFetch<{ homework: Array<any> }>('/api/academics/homework'),
-          apiFetch<{ examinations: ExaminationItem[] }>('/api/examinations'),
-          apiFetch<{ announcements: AnnouncementItem[] }>('/api/announcements'),
-          apiFetch<{ leaves: LeaveItem[] }>('/api/academics/leaves'),
-          apiFetch<{ pendingPayments: PendingPaymentApproval[]; recentPayments: PendingPaymentApproval[] }>(
-            '/api/payments/pending',
-          ),
-          apiFetch<{ notifications: NotificationItem[]; unreadCount: number }>('/api/notifications'),
-        ]);
+      const [facRes, clsRes, stuRes, ownAttRes] = await Promise.all([
+        apiFetch<{ faculty: FacultyRow[] }>('/api/faculty'),
+        apiFetch<{ classes: ClassItem[] }>('/api/classes'),
+        apiFetch<{ students: StudentRow[] }>('/api/students'),
+        apiFetch<typeof ownAttendance>('/api/attendance/faculty'),
+      ]);
 
       const me = facRes.faculty[0] || null;
       setFacultyProfile(me);
       setClasses(clsRes.classes);
       setStudents(stuRes.students);
       setOwnAttendance(ownAttRes);
+
+      const firstSecId = selectedSectionId || me?.assignments[0]?.sectionId || 0;
+      if (firstSecId && firstSecId !== selectedSectionId) {
+        setSelectedSectionId(firstSecId);
+      }
+      setLoading(false);
+
+      const [ttRes, hwRes, exRes, annRes, lvRes, payRes, notifRes] = await Promise.all([
+        apiFetch<{ timetable: Array<any> }>('/api/academics/timetable'),
+        apiFetch<{ homework: Array<any> }>('/api/academics/homework'),
+        apiFetch<{ examinations: ExaminationItem[] }>('/api/examinations'),
+        apiFetch<{ announcements: AnnouncementItem[] }>('/api/announcements'),
+        apiFetch<{ leaves: LeaveItem[] }>('/api/academics/leaves'),
+        apiFetch<{ pendingPayments: PendingPaymentApproval[]; recentPayments: PendingPaymentApproval[] }>(
+          '/api/payments/pending',
+        ),
+        apiFetch<{ notifications: NotificationItem[]; unreadCount: number }>('/api/notifications'),
+      ]);
+
       setTimetable(ttRes.timetable);
       setHomeworkList(hwRes.homework);
       setExaminations(exRes.examinations);
@@ -166,11 +178,6 @@ export function FacultyApp({
       setNotifications(notifRes.notifications);
       setUnreadCount(notifRes.unreadCount);
 
-      const firstSecId = selectedSectionId || me?.assignments[0]?.sectionId || clsRes.classes[0]?.sections[0]?.id || 0;
-      if (firstSecId && firstSecId !== selectedSectionId) {
-        setSelectedSectionId(firstSecId);
-      }
-
       if (firstSecId) {
         const attRes = await apiFetch<{
           roster: typeof roster;
@@ -180,24 +187,30 @@ export function FacultyApp({
         setAttSummary(attRes.summary);
       }
 
-      if (!hwForm.subjectId && clsRes.classes[0]?.subjects[0]?.id) {
-        setHwForm((p) => ({ ...p, subjectId: clsRes.classes[0].subjects[0].id }));
-      }
-      if (!examMarksExamId && exRes.examinations[0]) {
-        const defaultExam = exRes.examinations.find((e) => !e.isPublished) || exRes.examinations[0];
-        setExamMarksExamId(defaultExam.id);
-        setExamMarksSubjId(defaultExam.subjects[0]?.subjectId || 0);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load faculty workspace.');
     } finally {
       setLoading(false);
     }
-  }, [attendanceDate, selectedSectionId, hwForm.subjectId, examMarksExamId]);
+  }, [attendanceDate, selectedSectionId]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const subjectId = classes[0]?.subjects[0]?.id;
+    if (subjectId) {
+      setHwForm((current) => current.subjectId ? current : { ...current, subjectId });
+    }
+  }, [classes]);
+
+  useEffect(() => {
+    if (examMarksExamId || examinations.length === 0) return;
+    const defaultExam = examinations.find((exam) => !exam.isPublished) || examinations[0];
+    setExamMarksExamId(defaultExam.id);
+    setExamMarksSubjId(defaultExam.subjects[0]?.subjectId || 0);
+  }, [examMarksExamId, examinations]);
 
   async function refreshData() {
     if (refreshing) return;
@@ -439,6 +452,7 @@ export function FacultyApp({
     badge?: number;
   }> = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'id-card', label: 'My Digital ID', icon: IdCard },
     { id: 'attendance', label: 'Attendance', icon: CalendarCheck2 },
     { id: 'approvals', label: 'Fee Approvals', icon: Wallet, badge: pendingPayments.length },
     { id: 'students', label: 'My Students', icon: Users },
@@ -1444,6 +1458,8 @@ export function FacultyApp({
                   </div>
                 </div>
               )}
+
+              {tab === 'id-card' && <PersonalDigitalIdPanel kind="faculty" />}
 
               {/* FACULTY PROFILE, EDIT REQUESTS & CHANGE PASSWORD */}
               {tab === 'profile' && (

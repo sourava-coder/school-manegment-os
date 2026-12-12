@@ -53,12 +53,14 @@ For local development, store these in the ignored `.env.local` file. Vercel does
 | `SUPABASE_URL` | Supabase Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` key; server-only |
 | `SUPABASE_DATABASE_URL` | Supabase Transaction pooler URL |
+| `JWT_ACCESS_SECRET` | Stable, random secret (at least 32 characters) for access tokens |
+| `JWT_REFRESH_SECRET` | A separate stable, random secret (at least 32 characters) for refresh tokens |
 | `ADMIN_ID` or `ADMIN_EMAIL` | Admin sign-in identifier (`ADMIN_ID` takes precedence; environment-only) |
 | `ADMIN_PASSWORD` | A new, strong production password (environment-only) |
 | `ADMIN_NAME` | Admin display name |
 | `APP_URL` | The deployed origin, for example `https://your-project.vercel.app` |
 
-Do not add quotes around Vercel values. Do not use a production database or production admin password for Preview deployments; use a separate Supabase project and separate credentials, or leave Preview deployments disabled. Admin self-setup and database-password fallback are disabled: if the environment credentials are absent, Admin sign-in is unavailable. For Vercel, update these values in Project Environment Variables and redeploy; `.env.local` is local-only.
+Generate `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` as two different random values; for example, run `node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"` twice. Do not share or commit them. Vercel API instances must use the same stable secrets, or tokens issued by one instance will be rejected by another. Changing either secret signs out existing sessions. Do not add quotes around Vercel values. Do not use a production database or production admin password for Preview deployments; use a separate Supabase project and separate credentials, or leave Preview deployments disabled. Admin self-setup and database-password fallback are disabled: if the environment credentials are absent, Admin sign-in is unavailable. For Vercel, update these values in Project Environment Variables and redeploy; `.env.local` is local-only.
 
 ### 5. Deploy and verify
 

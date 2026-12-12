@@ -27,7 +27,9 @@ test('restores a rotated refresh-token session from sessionStorage after page re
   };
 
   try {
-    assert.equal(await restoreAuthSession(), true);
+    const session = await restoreAuthSession();
+    assert.ok(session);
+    assert.equal(session.accessToken, 'restored-access-token');
     assert.equal(getAccessToken(), 'restored-access-token');
     assert.equal(getRefreshToken(), 'rotated-refresh-token');
     assert.equal(values.get('schoolos_refresh_token'), 'rotated-refresh-token');

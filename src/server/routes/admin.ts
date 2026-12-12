@@ -45,6 +45,7 @@ import {
   type AttendanceStatus,
 } from '../../lib/schoolLogic.ts';
 import { generateOpaqueCode, hashPassword } from '../../lib/security.ts';
+import { isValidStudentPhotoUrl } from '../../lib/idCardLogic.ts';
 import {
   createAcademicSessionSchema,
   updateIdCardConfigSchema,
@@ -906,7 +907,10 @@ studentsRouter.get('/', requireAuth, async (req: AuthRequest, res) => {
         const enroll = enrollByStudent.get(st.id);
         const cls = enroll ? classMap.get(enroll.classId) : null;
         const sec = enroll ? sectionMap.get(enroll.sectionId) : null;
-        const link = allLinks.find((l) => l.studentId === st.id);
+        const link = allLinks.find((l) =>
+          l.studentId === st.id &&
+          (req.auth!.role !== 'parent' || l.parentId === req.auth!.parentProfileId),
+        );
         const parent = link ? parentMap.get(link.parentId) : null;
 
         const attRecords = allAtt
@@ -966,7 +970,7 @@ const createStudentSchema = z.object({
   parentEmail: z.string().email().optional().or(z.literal('')),
   parentPassword: z.string().min(6).max(128).optional().or(z.literal('')),
   relationship: z.string().max(30).optional(),
-  photoUrl: z.string().max(600_000).optional(),
+  photoUrl: z.string().max(1_800_000).optional(),
 });
 
 studentsRouter.post('/', requireAuth, requireRole('admin'), async (req: AuthRequest, res) => {
@@ -988,6 +992,10 @@ studentsRouter.post('/', requireAuth, requireRole('admin'), async (req: AuthRequ
       };
       const invalidFields = [...new Set(parsed.error.issues.map((issue) => fieldLabels[String(issue.path[0])] || String(issue.path[0])))];
       res.status(400).json({ error: `Please check these fields: ${invalidFields.join(', ')}.` });
+      return;
+    }
+    if (parsed.data.photoUrl !== undefined && !isValidStudentPhotoUrl(parsed.data.photoUrl)) {
+      res.status(400).json({ error: 'Student photo must be a PNG, JPG, or WebP raster image.' });
       return;
     }
 
@@ -1212,7 +1220,11 @@ studentsRouter.get('/:id', requireAuth, async (req: AuthRequest, res) => {
       db.select().from(examinations).where(eq(examinations.schoolId, req.auth!.schoolId)),
     ]);
 
-    const parentIds = links.map((l) => l.parentId);
+    const parentIds = links
+      .filter((link) =>
+        req.auth!.role !== 'parent' || link.parentId === req.auth!.parentProfileId,
+      )
+      .map((link) => link.parentId);
     const linkedParents = parentIds.length
       ? await db.select().from(parentProfiles).where(inArray(parentProfiles.id, parentIds))
       : [];
@@ -1297,6 +1309,36 @@ const updateStudentSchema = z.object({
   parentMobile: z.string().trim().min(7).max(20).optional(),
   parentPassword: z.string().min(6).max(128).optional().or(z.literal('')),
   status: z.enum(['active', 'graduated', 'suspended', 'withdrawn']).optional(),
+  photoUrl: z.string().max(1_800_000).nullable().optional(),
+});
+
+studentsRouter.put('/me/photo', requireAuth, requireRole('parent'), async (req: AuthRequest, res) => {
+  const parsed = z.object({ photoUrl: z.string().nullable() }).safeParse(req.body);
+  if (!parsed.success || !isValidStudentPhotoUrl(parsed.data.photoUrl)) {
+    res.status(400).json({ error: 'Student photo must be a PNG, JPG, or WebP raster image.' });
+    return;
+  }
+  const studentId = req.auth!.scopedStudentId;
+  if (!studentId) {
+    res.status(404).json({ error: 'No linked student is available for this account.' });
+    return;
+  }
+  try {
+    const [updated] = await db
+      .update(students)
+      .set({ photoUrl: parsed.data.photoUrl, updatedAt: new Date() })
+      .where(and(eq(students.id, studentId), eq(students.schoolId, req.auth!.schoolId)))
+      .returning();
+    if (!updated) {
+      res.status(404).json({ error: 'Linked student not found.' });
+      return;
+    }
+    await logAudit(req, 'STUDENT_PHOTO_UPDATED', 'student', String(updated.id), `Updated self-service photo for ${updated.fullName}.`);
+    res.json({ photoUrl: updated.photoUrl, student: updated });
+  } catch (error) {
+    console.error('Student self-service photo update failed:', error);
+    res.status(500).json({ error: 'Could not update the student photo.' });
+  }
 });
 
 studentsRouter.put('/:id', requireAuth, requireRole('admin'), async (req: AuthRequest, res) => {
@@ -1305,6 +1347,10 @@ studentsRouter.put('/:id', requireAuth, requireRole('admin'), async (req: AuthRe
     const parsed = updateStudentSchema.safeParse(req.body);
     if (!Number.isInteger(id) || !parsed.success) {
       res.status(400).json({ error: 'Provide valid student details.' });
+      return;
+    }
+    if (parsed.data.photoUrl !== undefined && !isValidStudentPhotoUrl(parsed.data.photoUrl)) {
+      res.status(400).json({ error: 'Student photo must be a PNG, JPG, or WebP raster image.' });
       return;
     }
 
@@ -1328,6 +1374,7 @@ studentsRouter.put('/:id', requireAuth, requireRole('admin'), async (req: AuthRe
         ...(parsed.data.gender ? { gender: parsed.data.gender } : {}),
         ...(parsed.data.bloodGroup !== undefined ? { bloodGroup: parsed.data.bloodGroup } : {}),
         ...(parsed.data.address ? { address: parsed.data.address } : {}),
+        ...(parsed.data.photoUrl !== undefined ? { photoUrl: parsed.data.photoUrl } : {}),
         ...(parsed.data.parentMobile ? { emergencyContact: parsed.data.parentMobile } : {}),
         ...(parsed.data.status ? { status: parsed.data.status } : {}),
         updatedAt: new Date(),
@@ -1497,6 +1544,7 @@ const createFacultySchema = z.object({
   classId: z.number().int().positive().optional(),
   sectionId: z.number().int().positive().optional(),
   subjectId: z.number().int().positive().optional(),
+  photoUrl: z.string().nullable().optional(),
 });
 
 facultyRouter.post('/', requireAuth, requireRole('admin'), async (req: AuthRequest, res) => {
@@ -1504,6 +1552,10 @@ facultyRouter.post('/', requireAuth, requireRole('admin'), async (req: AuthReque
     const parsed = createFacultySchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Complete all required faculty fields including a login password (min 6 chars).' });
+      return;
+    }
+    if (parsed.data.photoUrl !== undefined && !isValidStudentPhotoUrl(parsed.data.photoUrl)) {
+      res.status(400).json({ error: 'Faculty photo must be a PNG, JPG, or WebP raster image.' });
       return;
     }
 
@@ -1545,6 +1597,7 @@ facultyRouter.post('/', requireAuth, requireRole('admin'), async (req: AuthReque
         designation: parsed.data.designation,
         joiningDate: getTodayIsoDate(),
         phone: parsed.data.phone,
+        photoUrl: parsed.data.photoUrl || null,
         isHeadFaculty: Boolean(parsed.data.isHeadFaculty),
         status: 'active',
       })
@@ -1602,6 +1655,39 @@ const updateFacultySchema = z.object({
   isHeadFaculty: z.boolean().optional(),
   status: z.enum(['active', 'on_leave', 'inactive']).optional(),
   newPassword: z.string().min(6).max(128).optional().or(z.literal('')),
+  photoUrl: z.string().nullable().optional(),
+});
+
+facultyRouter.put('/me/photo', requireAuth, requireRole('faculty'), async (req: AuthRequest, res) => {
+  const parsed = z.object({ photoUrl: z.string().nullable() }).safeParse(req.body);
+  if (!parsed.success || !isValidStudentPhotoUrl(parsed.data.photoUrl)) {
+    res.status(400).json({ error: 'Faculty photo must be a PNG, JPG, or WebP raster image.' });
+    return;
+  }
+  if (!req.auth!.facultyProfileId) {
+    res.status(404).json({ error: 'Faculty profile not found.' });
+    return;
+  }
+  try {
+    const [profile] = await db
+      .update(facultyProfiles)
+      .set({ photoUrl: parsed.data.photoUrl, updatedAt: new Date() })
+      .where(and(eq(facultyProfiles.id, req.auth!.facultyProfileId), eq(facultyProfiles.schoolId, req.auth!.schoolId)))
+      .returning();
+    if (!profile) {
+      res.status(404).json({ error: 'Faculty profile not found.' });
+      return;
+    }
+    await db
+      .update(users)
+      .set({ avatarUrl: parsed.data.photoUrl, updatedAt: new Date() })
+      .where(eq(users.id, profile.userId));
+    await logAudit(req, 'FACULTY_PHOTO_UPDATED', 'faculty', String(profile.id), 'Updated faculty ID card photo.');
+    res.json({ photoUrl: profile.photoUrl });
+  } catch (error) {
+    console.error('Faculty photo update failed:', error);
+    res.status(500).json({ error: 'Could not update the faculty photo.' });
+  }
 });
 
 facultyRouter.put('/:id', requireAuth, requireRole('admin'), async (req: AuthRequest, res) => {
@@ -1610,6 +1696,10 @@ facultyRouter.put('/:id', requireAuth, requireRole('admin'), async (req: AuthReq
     const parsed = updateFacultySchema.safeParse(req.body);
     if (!Number.isInteger(id) || !parsed.success) {
       res.status(400).json({ error: 'Provide valid faculty details.' });
+      return;
+    }
+    if (parsed.data.photoUrl !== undefined && !isValidStudentPhotoUrl(parsed.data.photoUrl)) {
+      res.status(400).json({ error: 'Faculty photo must be a PNG, JPG, or WebP raster image.' });
       return;
     }
 
@@ -1653,6 +1743,7 @@ facultyRouter.put('/:id', requireAuth, requireRole('admin'), async (req: AuthReq
           qualification: parsed.data.qualification,
           designation: parsed.data.designation,
           phone: parsed.data.phone,
+          ...(parsed.data.photoUrl !== undefined ? { photoUrl: parsed.data.photoUrl } : {}),
           ...(parsed.data.isHeadFaculty !== undefined ? { isHeadFaculty: parsed.data.isHeadFaculty } : {}),
           ...(parsed.data.status ? { status: parsed.data.status } : {}),
           updatedAt: new Date(),

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import { roles, schools, users } from './schema.ts';
 
@@ -33,6 +33,39 @@ export function ensureSystemInitialized(): Promise<void> {
 }
 
 async function initializeSystem(): Promise<void> {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS public.id_card_templates (
+      id SERIAL PRIMARY KEY,
+      school_id INTEGER NOT NULL REFERENCES public.schools(id),
+      card_type TEXT NOT NULL CHECK (card_type IN ('student','faculty')),
+      template_name TEXT NOT NULL,
+      orientation TEXT NOT NULL DEFAULT 'portrait',
+      layout_style TEXT NOT NULL DEFAULT 'demo_crest',
+      primary_color TEXT NOT NULL,
+      secondary_color TEXT NOT NULL,
+      accent_color TEXT NOT NULL,
+      school_title TEXT NOT NULL,
+      school_subtitle TEXT NOT NULL,
+      card_title TEXT NOT NULL,
+      academic_session TEXT NOT NULL,
+      valid_until TEXT NOT NULL,
+      school_address TEXT NOT NULL,
+      helpline_phone TEXT NOT NULL,
+      principal_name TEXT NOT NULL,
+      principal_title TEXT NOT NULL,
+      logo_url TEXT,
+      background_image_url TEXT,
+      signature_image_url TEXT,
+      back_instructions JSONB NOT NULL DEFAULT '[]'::jsonb,
+      field_config JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_by_user_id INTEGER REFERENCES public.users(id),
+      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      UNIQUE (school_id, card_type)
+    )
+  `).catch((error: unknown) => {
+    console.error('ID card template table initialization failed:', error);
+  });
   const [existingSchool] = await db.select({ id: schools.id }).from(schools).limit(1);
   let schoolId = existingSchool?.id;
   if (!schoolId) {

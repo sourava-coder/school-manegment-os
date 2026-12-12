@@ -38,7 +38,9 @@ export default function App() {
   const [routePortal, setRoutePortal] = useState<PortalRole | null>(() =>
     parsePortalRoute(window.location.pathname, window.location.search),
   );
-  const [booting, setBooting] = useState(true);
+  const [booting, setBooting] = useState(() =>
+    parsePortalRoute(window.location.pathname, window.location.search) !== null,
+  );
   const [user, setUser] = useState<AuthUser | null>(null);
   const [school, setSchool] = useState<SchoolConfig | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -111,10 +113,16 @@ export default function App() {
 
   const bootstrapSession = useCallback(async () => {
     try {
-      if (!(await restoreAuthSession())) return;
-      const res = await apiFetch<{ user: AuthUser; school: SchoolConfig }>('/api/auth/me');
-      setUser(res.user);
-      setSchool(res.school);
+      const session = await restoreAuthSession();
+      if (!session) return;
+      if (session.user && session.school) {
+        setUser(session.user);
+        setSchool(session.school);
+      } else {
+        const res = await apiFetch<{ user: AuthUser; school: SchoolConfig }>('/api/auth/me');
+        setUser(res.user);
+        setSchool(res.school);
+      }
     } catch {
       clearAuthTokens();
       setUser(null);
@@ -125,8 +133,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    bootstrapSession();
-  }, [bootstrapSession]);
+    if (routePortal) {
+      setBooting(true);
+      void bootstrapSession();
+    } else {
+      setBooting(false);
+    }
+  }, [bootstrapSession, routePortal]);
 
   const requestLogout = useCallback(() => {
     setLogoutConfirmOpen(true);

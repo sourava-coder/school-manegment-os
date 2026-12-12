@@ -56,6 +56,36 @@ CREATE TABLE IF NOT EXISTS public.users (
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.id_card_templates (
+  id SERIAL PRIMARY KEY,
+  school_id INTEGER NOT NULL REFERENCES public.schools(id),
+  card_type TEXT NOT NULL CHECK (card_type IN ('student','faculty')),
+  template_name TEXT NOT NULL,
+  orientation TEXT NOT NULL DEFAULT 'portrait' CHECK (orientation IN ('portrait','landscape')),
+  layout_style TEXT NOT NULL DEFAULT 'demo_crest' CHECK (layout_style IN ('demo_crest','royal_stripe','modern_glass','custom_image')),
+  primary_color TEXT NOT NULL,
+  secondary_color TEXT NOT NULL,
+  accent_color TEXT NOT NULL,
+  school_title TEXT NOT NULL,
+  school_subtitle TEXT NOT NULL,
+  card_title TEXT NOT NULL,
+  academic_session TEXT NOT NULL,
+  valid_until TEXT NOT NULL,
+  school_address TEXT NOT NULL,
+  helpline_phone TEXT NOT NULL,
+  principal_name TEXT NOT NULL,
+  principal_title TEXT NOT NULL,
+  logo_url TEXT,
+  background_image_url TEXT,
+  signature_image_url TEXT,
+  back_instructions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  field_config JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_by_user_id INTEGER REFERENCES public.users(id),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE (school_id, card_type)
+);
+
 CREATE TABLE IF NOT EXISTS public.refresh_tokens (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,

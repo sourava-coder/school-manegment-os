@@ -20,6 +20,7 @@ import {
   reportsRouter,
 } from './routes/academics.ts';
 import { profileRequestsRouter } from './routes/profileRequests.ts';
+import { idCardsRouter } from './routes/idCards.ts';
 import { rateLimit } from '../middleware/auth.ts';
 import { buildSingleAppAndroidConfig, normalizeBaseUrl } from '../lib/seoAndApk.ts';
 import type { UserRoleName } from '../lib/schoolLogic.ts';
@@ -88,6 +89,8 @@ apiApp.use('/api/notifications', notificationsRouter);
 apiApp.use('/api/parents', parentsRouter);
 apiApp.use('/api/reports', reportsRouter);
 apiApp.use('/api/profile-requests', profileRequestsRouter);
+apiApp.use('/api/id-cards', idCardsRouter);
+apiApp.use('/v', idCardsRouter);
 
 apiApp.get('/api/download/android-apk-kit/:portal', (req, res) => {
   const rawPortal = String(req.params['portal'] || '').trim().toLowerCase();

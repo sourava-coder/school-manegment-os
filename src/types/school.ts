@@ -7,6 +7,7 @@ export interface AuthUser {
   mobile: string | null;
   loginCode: string | null;
   avatarUrl: string | null;
+  photoUrl?: string | null;
   role: PortalRole;
   facultyProfileId: number | null;
   assignedSectionIds: number[];
@@ -127,6 +128,7 @@ export interface FacultyRow {
   fullName: string;
   email: string;
   avatarUrl: string | null;
+  photoUrl?: string | null;
   department: string;
   qualification: string;
   designation: string;

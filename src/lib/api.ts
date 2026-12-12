@@ -1,7 +1,16 @@
+import type { AuthUser, SchoolConfig } from '../types/school';
+
 const REFRESH_TOKEN_STORAGE_KEY = 'schoolos_refresh_token';
 
 let inMemoryAccessToken: string | null = null;
 let inMemoryRefreshToken: string | null = null;
+
+export interface RestoredAuthSession {
+  accessToken: string;
+  refreshToken: string;
+  user?: AuthUser;
+  school?: SchoolConfig;
+}
 
 function getStoredRefreshToken(): string | null {
   try {
@@ -44,18 +53,11 @@ export function clearAuthTokens(): void {
   storeRefreshToken(null);
 }
 
-export async function restoreAuthSession(): Promise<boolean> {
+async function requestRefreshedSession(): Promise<RestoredAuthSession | null> {
   if (!inMemoryRefreshToken) {
     inMemoryRefreshToken = getStoredRefreshToken();
   }
-  return inMemoryRefreshToken ? tryRefreshAccessToken() : false;
-}
-
-async function tryRefreshAccessToken(): Promise<boolean> {
-  if (!inMemoryRefreshToken) {
-    inMemoryRefreshToken = getStoredRefreshToken();
-  }
-  if (!inMemoryRefreshToken) return false;
+  if (!inMemoryRefreshToken) return null;
   try {
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
@@ -64,16 +66,29 @@ async function tryRefreshAccessToken(): Promise<boolean> {
     });
     if (res.status === 400 || res.status === 401) {
       clearAuthTokens();
-      return false;
+      return null;
     }
-    if (!res.ok) return false;
-    const data = (await res.json()) as { accessToken?: string; refreshToken?: string };
-    if (!data.accessToken || !data.refreshToken) return false;
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<RestoredAuthSession>;
+    if (!data.accessToken || !data.refreshToken) return null;
     setAuthTokens(data.accessToken, data.refreshToken);
-    return true;
+    return {
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+      ...(data.user ? { user: data.user } : {}),
+      ...(data.school ? { school: data.school } : {}),
+    };
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function restoreAuthSession(): Promise<RestoredAuthSession | null> {
+  return requestRefreshedSession();
+}
+
+async function tryRefreshAccessToken(): Promise<boolean> {
+  return Boolean(await requestRefreshedSession());
 }
 
 export async function apiFetch<T>(
@@ -99,7 +114,12 @@ export async function apiFetch<T>(
   let res = await fetch(path, {
     method: options.method || 'GET',
     headers: buildHeaders(),
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body:
+      options.body !== undefined
+        ? typeof options.body === 'string'
+          ? options.body
+          : JSON.stringify(options.body)
+        : undefined,
   });
 
   if (res.status === 401 && !options.skipAuth && getRefreshToken()) {
@@ -108,7 +128,12 @@ export async function apiFetch<T>(
       res = await fetch(path, {
         method: options.method || 'GET',
         headers: buildHeaders(),
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        body:
+          options.body !== undefined
+            ? typeof options.body === 'string'
+              ? options.body
+              : JSON.stringify(options.body)
+            : undefined,
       });
     }
   }

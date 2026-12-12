@@ -11,6 +11,16 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
+export interface IdCardFieldConfig {
+  showQrCode: boolean;
+  showBloodGroup: boolean;
+  showDob: boolean;
+  showEmergencyContact: boolean;
+  showAddress: boolean;
+  showParentOrDepartment: boolean;
+  showSignature: boolean;
+}
+
 // 1. Schools
 export const schools = pgTable('schools', {
   id: serial('id').primaryKey(),
@@ -39,6 +49,47 @@ export const schools = pgTable('schools', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+export const idCardTemplates = pgTable(
+  'id_card_templates',
+  {
+    id: serial('id').primaryKey(),
+    schoolId: integer('school_id').references(() => schools.id).notNull(),
+    cardType: text('card_type').notNull(),
+    templateName: text('template_name').notNull(),
+    orientation: text('orientation').notNull().default('portrait'),
+    layoutStyle: text('layout_style').notNull().default('demo_crest'),
+    primaryColor: text('primary_color').notNull(),
+    secondaryColor: text('secondary_color').notNull(),
+    accentColor: text('accent_color').notNull(),
+    schoolTitle: text('school_title').notNull(),
+    schoolSubtitle: text('school_subtitle').notNull(),
+    cardTitle: text('card_title').notNull(),
+    academicSession: text('academic_session').notNull(),
+    validUntil: text('valid_until').notNull(),
+    schoolAddress: text('school_address').notNull(),
+    helplinePhone: text('helpline_phone').notNull(),
+    principalName: text('principal_name').notNull(),
+    principalTitle: text('principal_title').notNull(),
+    logoUrl: text('logo_url'),
+    backgroundImageUrl: text('background_image_url'),
+    signatureImageUrl: text('signature_image_url'),
+    backInstructions: jsonb('back_instructions').$type<string[]>().notNull().default([]),
+    fieldConfig: jsonb('field_config').$type<IdCardFieldConfig>().notNull().default({
+      showQrCode: true,
+      showBloodGroup: true,
+      showDob: true,
+      showEmergencyContact: true,
+      showAddress: true,
+      showParentOrDepartment: true,
+      showSignature: true,
+    }),
+    updatedByUserId: integer('updated_by_user_id').references(() => users.id),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('uq_id_card_template_school_type').on(t.schoolId, t.cardType)],
+);
 
 // 2. Roles
 export const roles = pgTable('roles', {

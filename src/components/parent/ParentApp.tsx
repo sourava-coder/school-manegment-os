@@ -50,7 +50,7 @@ import {
 } from '../shared/UiPrimitives';
 import { ActionLoadingOverlay, TabTransition } from '../shared/MotionAndLoaders';
 import { ProfileEditRequestPanel } from '../shared/ProfileEditRequestPanel';
-import { StudentIdCard } from '../shared/StudentIdCard';
+import { PersonalDigitalIdPanel } from '../shared/PersonalDigitalIdPanel';
 
 type ParentTab = 'dashboard' | 'id-card' | 'attendance' | 'fees' | 'academics' | 'alerts' | 'profile';
 
@@ -165,7 +165,6 @@ export function ParentApp({
   const [busy, setBusy] = useState(false);
 
   const [children, setChildren] = useState<LinkedChildSummary[]>([]);
-  const [activeChildId, setActiveChildId] = useState<number>(user.linkedStudentIds[0] || 0);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>({
     upiId: school?.upiId || '',
     upiPayeeName: school?.upiPayeeName || '',
@@ -225,11 +224,9 @@ export function ParentApp({
       if (cfgRes.paymentConfig) {
         setPaymentConfig(cfgRes.paymentConfig);
       }
+      setLoading(false);
 
-      const nextChildId = activeChildId || childRes.children[0]?.id || 0;
-      if (nextChildId && nextChildId !== activeChildId) {
-        setActiveChildId(nextChildId);
-      }
+      const nextChildId = childRes.children[0]?.id || 0;
 
       if (nextChildId) {
         const [attRes, feeRes, examRes, ttRes, hwRes] = await Promise.all([
@@ -253,7 +250,7 @@ export function ParentApp({
     } finally {
       setLoading(false);
     }
-  }, [activeChildId]);
+  }, []);
 
   useEffect(() => {
     loadChildrenAndCommon();
@@ -458,7 +455,7 @@ export function ParentApp({
     badge?: number;
   }> = [
     { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-    { id: 'id-card', label: 'ID Card', icon: IdCard },
+    { id: 'id-card', label: 'Digital ID Card', icon: IdCard },
     { id: 'attendance', label: 'Attendance', icon: CalendarCheck2 },
     { id: 'fees', label: 'Fees & UPI', icon: CreditCard, badge: feeSummary.overdueCount },
     { id: 'academics', label: 'Academics', icon: BookOpen },
@@ -819,28 +816,7 @@ export function ParentApp({
               )}
 
               {tab === 'id-card' && (
-                <section className="mx-auto max-w-3xl space-y-4">
-                  <div className="clay-card p-5 sm:p-6">
-                    <h2 className="text-base font-extrabold font-display text-slate-900 dark:text-white">
-                      Digital ID Card — {activeChild.fullName}
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                      This card is generated for your linked student. Print it or save a PDF copy.
-                    </p>
-                  </div>
-                  <StudentIdCard
-                    student={{
-                      ...activeChild,
-                      parentName: user.fullName,
-                      parentMobile: user.mobile || '',
-                    }}
-                    schoolName={school?.name || 'School OS'}
-                    schoolPhone={school?.phone}
-                    schoolEmail={school?.email}
-                    templateUrl={school?.idCardTemplateUrl}
-                    textOverrides={school?.idCardTextOverrides}
-                  />
-                </section>
+                <PersonalDigitalIdPanel kind="student" />
               )}
 
               {/* STUDENT ATTENDANCE */}
@@ -1450,9 +1426,9 @@ export function ParentApp({
       {/* Mobile Fixed Bottom Clay Navigation */}
       <nav
         aria-label="Mobile Parent Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-18 clay-bottom-nav grid grid-cols-6 items-center px-1.5 no-print"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-18 clay-bottom-nav grid grid-cols-5 items-center px-1.5 no-print"
       >
-        {navItems.slice(0, 6).map((item) => {
+        {navItems.slice(0, 5).map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
           return (

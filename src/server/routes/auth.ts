@@ -347,9 +347,19 @@ authRouter.post('/refresh', async (req, res) => {
 
     await db.update(refreshTokens).set({ isRevoked: true }).where(eq(refreshTokens.id, stored.id));
     const rotated = await issueSessionTokens(decoded.sub, stored.familyId, decoded.scopedStudentId);
+    const [[user], [school]] = await Promise.all([
+      db.select().from(users).where(eq(users.id, rotated.context.userId)).limit(1),
+      db.select().from(schools).where(eq(schools.id, rotated.context.schoolId)).limit(1),
+    ]);
+    if (!user || !school) {
+      res.status(401).json({ error: 'Account or school is no longer available. Please sign in again.' });
+      return;
+    }
     res.json({
       accessToken: rotated.accessToken,
       refreshToken: rotated.refreshToken,
+      user: formatUserResponse(user, rotated.context),
+      school,
     });
   } catch (error) {
     console.error('Token refresh failed:', error);

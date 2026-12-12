@@ -371,6 +371,20 @@
   .no-print {
     display: none !important;
   }
+  body * {
+    visibility: hidden !important;
+  }
+  .digital-id-card-face,
+  .digital-id-card-face * {
+    visibility: visible !important;
+  }
+  .digital-id-card-face {
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    box-shadow: none !important;
+  }
 
   @page {
     size: A4 portrait;

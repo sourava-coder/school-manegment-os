@@ -1,12 +1,10 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { UserRoleName } from './schoolLogic.ts';
+import { resolveTokenSecret } from './tokenSecrets.ts';
 
-// Signing keys: read from process.env with secure ephemeral in-memory fallback (never hardcoded literals)
-const ACCESS_TOKEN_SECRET =
-  process.env['JWT_ACCESS_SECRET'] || crypto.randomBytes(32).toString('hex');
-const REFRESH_TOKEN_SECRET =
-  process.env['JWT_REFRESH_SECRET'] || crypto.randomBytes(32).toString('hex');
+const ACCESS_TOKEN_SECRET = resolveTokenSecret('JWT_ACCESS_SECRET');
+const REFRESH_TOKEN_SECRET = resolveTokenSecret('JWT_REFRESH_SECRET');
 
 export interface AccessTokenPayload {
   sub: number;

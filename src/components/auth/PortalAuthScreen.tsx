@@ -99,7 +99,6 @@ export function AppDirectoryScreen({
     { role: 'faculty', icon: GraduationCap },
     { role: 'parent', icon: Users },
   ];
-
   function handleDownloadSingleApp(role: PortalRole) {
     // Full navigation ensures the browser loads ONLY that single app's isolated webmanifest from byte 1
     window.location.assign(`${APP_META[role].route}?install=1`);
