@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { ensureSystemInitialized } from '../db/bootstrap.ts';
-import { dbProvider } from '../db/index.ts';
+import { databaseConfigurationError, dbProvider } from '../db/index.ts';
 import { authRouter } from './routes/auth.ts';
 import {
   adminRouter,
@@ -23,6 +23,7 @@ import { profileRequestsRouter } from './routes/profileRequests.ts';
 import { idCardsRouter } from './routes/idCards.ts';
 import { rateLimit } from '../middleware/auth.ts';
 import { buildSingleAppAndroidConfig, normalizeBaseUrl } from '../lib/seoAndApk.ts';
+import { getTokenSecretConfigurationError } from '../lib/tokenSecrets.ts';
 import type { UserRoleName } from '../lib/schoolLogic.ts';
 
 export const apiApp = express();
@@ -59,6 +60,16 @@ apiApp.use((req, _res, next) => {
 apiApp.use('/api', rateLimit(60_000, 240), async (_req, res, next) => {
   if (_req.path === '/auth/admin-status') {
     next();
+    return;
+  }
+
+  const tokenConfigurationError = getTokenSecretConfigurationError();
+  if (tokenConfigurationError) {
+    res.status(503).json({ error: tokenConfigurationError });
+    return;
+  }
+  if (databaseConfigurationError) {
+    res.status(503).json({ error: databaseConfigurationError });
     return;
   }
 

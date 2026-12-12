@@ -18,15 +18,16 @@ const useExternalPostgres = Boolean(
 );
 const isVercelDeployment = process.env['VERCEL'] === '1';
 
-if (isVercelDeployment && !useExternalPostgres) {
-  throw new Error('Vercel deployment requires SUPABASE_DATABASE_URL or external PostgreSQL connection settings.');
-}
+export const databaseConfigurationError =
+  isVercelDeployment && !useExternalPostgres
+    ? 'Vercel deployment requires SUPABASE_DATABASE_URL or external PostgreSQL connection settings. Set it in Vercel Project Settings > Environment Variables and redeploy.'
+    : null;
 
 let dbProvider: 'postgres' | 'supabase' | 'pglite' = dbConfig.provider;
 let pool: Pool | null = null;
 let db: ReturnType<typeof drizzle> | ReturnType<typeof drizzlePglite>;
 
-if (useExternalPostgres) {
+if (useExternalPostgres || isVercelDeployment) {
   dbProvider = dbConfig.provider;
   pool = dbConfig.connectionString
     ? new Pool({

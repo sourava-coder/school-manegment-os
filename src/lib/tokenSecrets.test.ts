@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTokenSecret } from './tokenSecrets.ts';
+import { getTokenSecretConfigurationError, resolveTokenSecret } from './tokenSecrets.ts';
+
+test('reports production token configuration without exposing secret values', () => {
+  const error = getTokenSecretConfigurationError({
+    VERCEL: '1',
+    JWT_ACCESS_SECRET: 'too-short',
+  });
+
+  assert.match(error || '', /JWT_ACCESS_SECRET/);
+  assert.match(error || '', /JWT_REFRESH_SECRET/);
+  assert.doesNotMatch(error || '', /too-short/);
+  assert.equal(
+    getTokenSecretConfigurationError({
+      VERCEL: '1',
+      JWT_ACCESS_SECRET: 'a'.repeat(32),
+      JWT_REFRESH_SECRET: 'b'.repeat(32),
+    }),
+    null,
+  );
+});
 
 test('uses the configured stable secret', () => {
   const secret = 'a'.repeat(64);

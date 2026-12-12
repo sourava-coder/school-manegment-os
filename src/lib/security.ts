@@ -3,8 +3,18 @@ import jwt from 'jsonwebtoken';
 import type { UserRoleName } from './schoolLogic.ts';
 import { resolveTokenSecret } from './tokenSecrets.ts';
 
-const ACCESS_TOKEN_SECRET = resolveTokenSecret('JWT_ACCESS_SECRET');
-const REFRESH_TOKEN_SECRET = resolveTokenSecret('JWT_REFRESH_SECRET');
+let accessTokenSecret: string | undefined;
+let refreshTokenSecret: string | undefined;
+
+function getAccessTokenSecret(): string {
+  if (!accessTokenSecret) accessTokenSecret = resolveTokenSecret('JWT_ACCESS_SECRET');
+  return accessTokenSecret;
+}
+
+function getRefreshTokenSecret(): string {
+  if (!refreshTokenSecret) refreshTokenSecret = resolveTokenSecret('JWT_REFRESH_SECRET');
+  return refreshTokenSecret;
+}
 
 export interface AccessTokenPayload {
   sub: number;
@@ -42,12 +52,12 @@ export function hashToken(token: string): string {
 }
 
 export function signAccessToken(payload: AccessTokenPayload): string {
-  return jwt.sign(payload, ACCESS_TOKEN_SECRET, { expiresIn: '2h' });
+  return jwt.sign(payload, getAccessTokenSecret(), { expiresIn: '2h' });
 }
 
 export function verifyAccessToken(token: string): AccessTokenPayload | null {
   try {
-    const decoded = jwt.verify(token, ACCESS_TOKEN_SECRET) as unknown as AccessTokenPayload;
+    const decoded = jwt.verify(token, getAccessTokenSecret()) as unknown as AccessTokenPayload;
     if (!decoded || typeof decoded.sub !== 'number') return null;
     return decoded;
   } catch {
@@ -67,7 +77,7 @@ export function signRefreshToken(
       jti: crypto.randomUUID(),
       ...(scopedStudentId ? { scopedStudentId } : {}),
     },
-    REFRESH_TOKEN_SECRET,
+    getRefreshTokenSecret(),
     {
       expiresIn: '7d',
     },
@@ -78,7 +88,7 @@ export function verifyRefreshToken(
   token: string,
 ): { sub: number; familyId: string; jti: string; scopedStudentId?: number | null } | null {
   try {
-    const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET) as unknown as {
+    const decoded = jwt.verify(token, getRefreshTokenSecret()) as unknown as {
       sub: number;
       familyId: string;
       jti: string;
