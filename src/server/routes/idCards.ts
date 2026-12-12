@@ -24,7 +24,7 @@ import {
   isValidTemplateAssetUrl,
   type IdCardTemplate,
   type IdCardType,
-} from '../../lib/idCardLogic';
+} from '../../lib/idCardLogic.js';
 
 export const idCardsRouter = Router();
 
