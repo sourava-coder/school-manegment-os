@@ -9,6 +9,10 @@
       "destination": "/api/index?__vercel_api_path=/api/:path*"
     },
     {
+      "source": "/v/:path*",
+      "destination": "/api/index?__vercel_api_path=/v/:path*"
+    },
+    {
       "source": "/:path((?!api/).*)",
       "destination": "/index.html"
     }

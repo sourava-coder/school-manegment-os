@@ -5,7 +5,7 @@ export function restoreApiRequestUrl(url: string, host = 'localhost'): string {
   const requestUrl = new URL(url, `http://${host}`);
   const originalPath = requestUrl.searchParams.get('__vercel_api_path');
 
-  if (!originalPath?.startsWith('/api/')) return url;
+  if (!originalPath?.startsWith('/api/') && !originalPath?.startsWith('/v/')) return url;
 
   requestUrl.searchParams.delete('__vercel_api_path');
   const query = requestUrl.searchParams.toString();

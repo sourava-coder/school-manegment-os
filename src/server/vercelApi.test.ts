@@ -9,6 +9,13 @@ test('restores nested API path and preserves query parameters after Vercel rewri
   );
 });
 
+test('restores legacy QR verification paths after Vercel rewrite', () => {
+  assert.equal(
+    restoreApiRequestUrl('/api/index?__vercel_api_path=%2Fv%2Fs%2FSTU-001&source=qr'),
+    '/v/s/STU-001?source=qr',
+  );
+});
+
 test('does not rewrite a forwarding path outside the API namespace', () => {
   const url = '/api/index?__vercel_api_path=%2Fadmin%2Flogin';
   assert.equal(restoreApiRequestUrl(url), url);

@@ -51,7 +51,12 @@ apiApp.use((_req, res, next) => {
   next();
 });
 apiApp.use((req, _res, next) => {
-  if (process.env['VERCEL'] && req.path !== '/api' && !req.path.startsWith('/api/')) {
+  if (
+    process.env['VERCEL'] &&
+    req.path !== '/api' &&
+    !req.path.startsWith('/api/') &&
+    !req.path.startsWith('/v/')
+  ) {
     req.url = `/api${req.url.startsWith('/') ? '' : '/'}${req.url}`;
   }
   next();
